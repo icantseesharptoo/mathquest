@@ -34,7 +34,7 @@
 
 /* pen mode: drawing on top of the slides */
 .deck{position:relative}
-.pencv{position:absolute;z-index:5;pointer-events:none;touch-action:none}
+.pencv{position:absolute;z-index:5;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .deck.penon .pencv{pointer-events:auto;cursor:crosshair}.deck.penon .pencv[data-mode=er]{cursor:cell}
 .deck.penon .stage{user-select:none}
 .deckbar #pen.on{background:var(--mc,var(--brand));color:#fff;border-color:transparent}

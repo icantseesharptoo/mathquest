@@ -14,10 +14,10 @@ $('#themeBtn').onclick=()=>{ST.theme={system:'light',light:'dark',dark:'system'}
 applyTheme();
 $('#hdrTimer').innerHTML=timerHTML();
 let CUR=null;   // the topic being shown, for exit ticket and battle
-const classTools=()=>`<button data-tool="exit" ${CUR?'':'disabled title="Open a topic first"'}>🎟 Exit ticket</button><button data-tool="battle" ${CUR?'':'disabled title="Open a topic first"'}>⚔️ Battle</button><button data-tool="board">🖊 Whiteboard</button><button data-tool="nf">🔢 Number facts</button>${COURSE_IDS.map(c=>`<button data-tool="seat" data-cid="${c}">🪑 ${course(c).name} seats</button>`).join('')}<hr>`;
+const classTools=()=>`<button data-tool="exit" ${CUR?'':'disabled title="Open a topic first"'}>🎟 Exit ticket</button><button data-tool="battle" ${CUR?'':'disabled title="Open a topic first"'}>⚔️ Battle</button><button data-tool="board">🖊 Whiteboard</button><button data-tool="nf">🔢 Number facts</button><button data-tool="map">🌳 Topic map</button>${COURSE_IDS.map(c=>`<button data-tool="seat" data-cid="${c}">🪑 ${course(c).name} seats</button>`).join('')}<hr>`;
 const refreshTools=()=>{$('#toolsMenu').innerHTML=classTools()+toolLinks()};refreshTools();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b||b.disabled)return;const d=b.closest('details');if(d)d.open=false;
-  if(b.dataset.tool==='board')whiteboard();else if(b.dataset.tool==='nf')numberFacts();else if(b.dataset.tool==='seat')seating(b.dataset.cid);else if(CUR&&b.dataset.tool==='exit')exitTicket(CUR.cid,CUR.l);else if(CUR&&b.dataset.tool==='battle')battle(CUR.cid,CUR.l)});
+  if(b.dataset.tool==='board')whiteboard();else if(b.dataset.tool==='map')topicMap();else if(b.dataset.tool==='nf')numberFacts();else if(b.dataset.tool==='seat')seating(b.dataset.cid);else if(CUR&&b.dataset.tool==='exit')exitTicket(CUR.cid,CUR.l);else if(CUR&&b.dataset.tool==='battle')battle(CUR.cid,CUR.l)});
 window.onLessonWarn=()=>CUR?`<button data-tool="exit" class="btn">Open exit ticket</button>`:'';
 
 // ---------- problem card ----------
@@ -54,6 +54,7 @@ function setNav(k){$$('header nav a').forEach(a=>a.classList.toggle('on',a.datas
 function home(){
   setNav('');
   app.innerHTML=`<h1>Mathematics</h1><div class="cards">${COURSE_IDS.map(id=>{const c=course(id);return `<a class="card" href="#/${id}"><div class="t">${c.name}</div><div class="m">${c.modules.length} modules · ${allLessons(id).length} topics${learnedCount(id)?` · <b class="lrn">${learnedCount(id)} learned</b>`:''}</div><div class="m small">From ${c.source}</div><div class="go">Open →</div></a>`}).join('')}
+    <button class="card tmcard" data-tool="map"><div class="t">🌳 Topic map</div><div class="m">All topics as a tree, from the basics to careers. ${Object.keys(ST.mastered).length?`<b class="lrn">${Object.keys(ST.mastered).length} mastered</b>`:'Check each topic with a medium and a hard question.'}</div><div class="go">Open →</div></button>
     <a class="card" href="#/exams"><div class="t">Exams</div><div class="m">${examDefs('y8').length+examDefs('y10').length} tests and exams</div><div class="go">Open →</div></a></div>
     <h2>Classroom tools</h2><div class="cards">${TOOLS.map(t=>`<a class="card" href="${t.u}" target="_blank" rel="noopener"><div class="t">${t.n} ↗</div><div class="m">${t.d}</div></a>`).join('')}<div class="card"><div class="t">Lesson timer</div><div class="m">40 minutes, with a sound when 5 minutes are left. It is at the top of every page and in full-screen slides.</div><div style="margin-top:.6rem">${timerHTML()}</div></div></div>`;
   ltTick();

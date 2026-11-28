@@ -140,7 +140,8 @@ function whiteboard(){
   $('[data-k=check]',tb).onclick=()=>{const r=checkTask(WB.task,WB.marks);
     res.className='wbres '+(r.all?'ok':'no');res.textContent=r.all?'✓ All correct!':`${r.got} of ${r.need} correct${r.extra?` · ${r.extra} wrong mark${r.extra>1?'s':''} (red)`:''}`;drawMarks()};
   const pos=e=>{const b=cv.getBoundingClientRect();return [(e.clientX-b.left)*dpr,(e.clientY-b.top)*dpr]};
-  let down=false,last=null,start=null,base=null,gStart=null;
+  let down=false,last=null,start=null,base=null,gStart=null,first=null;
+  const fingers=new Map();   // pointerId -> last point, so that several fingers or pens draw at once
   const setPen=w=>{ctx.lineCap='round';ctx.lineJoin='round';ctx.globalCompositeOperation=WB.tool==='eraser'?'destination-out':'source-over';ctx.strokeStyle=WB.color;ctx.lineWidth=w*dpr};
   const eraseMarks=e=>{const [x,y]=(()=>{const b=cv.getBoundingClientRect();return [(e.clientX-b.left-G.ox)/G.u,(G.oy-(e.clientY-b.top))/G.u]})(),r=WB.size*2.5/G.u+.25;
     const segD=m=>{const dx=m.x2-m.x1,dy=m.y2-m.y1,t=Math.max(0,Math.min(1,((x-m.x1)*dx+(y-m.y1)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(m.x1+t*dx-x,m.y1+t*dy-y)};
@@ -148,20 +149,29 @@ function whiteboard(){
   cv.onpointerdown=e=>{
     if(WB.tool==='text'){e.preventDefault();return textAt(e)}
     try{cv.setPointerCapture(e.pointerId)}catch(err){}
+    // a second finger while one is already drawing: it draws its own line (pen and eraser only)
+    if(fingers.size&&(WB.tool==='pen'||WB.tool==='eraser')){const p=pos(e);fingers.set(e.pointerId,p);if(WB.tool==='pen'){setPen(WB.size);ctx.beginPath();ctx.arc(p[0],p[1],ctx.lineWidth/2,0,Math.PI*2);ctx.fillStyle=WB.color;ctx.fill()}return}
+    if(down)return;first=e.pointerId;
     if(WB.taskOn&&(WB.tool==='dot'||WB.tool==='line')){
       const g=toG(e);if(WB.tool==='dot'){snapMarks();WB.marks.push({t:'dot',x:g[0],y:g[1],c:WB.color});drawMarks();return}
       down=true;gStart=g;preview={t:'line',x1:g[0],y1:g[1],x2:g[0],y2:g[1],c:WB.color};drawMarks();return}
     if(WB.tool==='dot'){snapImg();const [x,y]=pos(e);ctx.globalCompositeOperation='source-over';ctx.fillStyle=WB.color;ctx.beginPath();ctx.arc(x,y,(WB.size*1.2+3)*dpr,0,Math.PI*2);ctx.fill();return}
     down=true;snapImg();if(WB.taskOn&&WB.tool==='eraser'){WB.hist[WB.hist.length-1].marks=WB.marks.map(m=>({...m}));eraseMarks(e)}
-    last=pos(e);start=last;base=ctx.getImageData(0,0,cv.width,cv.height);
+    last=pos(e);start=last;base=WB.tool==='line'?ctx.getImageData(0,0,cv.width,cv.height):null;if(WB.tool==='pen'||WB.tool==='eraser')fingers.set(e.pointerId,last);
     setPen(WB.tool==='eraser'?WB.size*5:WB.size);ctx.beginPath();ctx.arc(last[0],last[1],ctx.lineWidth/2,0,Math.PI*2);if(WB.tool==='pen'){ctx.fillStyle=WB.color;ctx.fill()}
   };
-  cv.onpointermove=e=>{if(!down)return;
+  cv.onpointermove=e=>{
+    if(fingers.has(e.pointerId)){if(WB.taskOn&&WB.tool==='eraser')eraseMarks(e);let l=fingers.get(e.pointerId);
+      const evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs.push(e);for(const ev of evs){const p=pos(ev),pr=ev.pressure&&ev.pointerType==='pen'?.5+ev.pressure:1;setPen((WB.tool==='eraser'?WB.size*5:WB.size)*pr);ctx.beginPath();ctx.moveTo(...l);ctx.lineTo(...p);ctx.stroke();l=p}
+      fingers.set(e.pointerId,l);return}
+    if(!down||e.pointerId!==first)return;
     if(preview){const g=toG(e);preview.x2=g[0];preview.y2=g[1];drawMarks();return}
     if(WB.tool==='line'){ctx.putImageData(base,0,0);const p=pos(e);setPen(WB.size);ctx.beginPath();ctx.moveTo(...start);ctx.lineTo(...p);ctx.stroke();return}
-    if(WB.taskOn&&WB.tool==='eraser')eraseMarks(e);
-    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs.push(e);for(const ev of evs){const p=pos(ev),pr=ev.pressure&&ev.pointerType==='pen'?.5+ev.pressure:1;setPen((WB.tool==='eraser'?WB.size*5:WB.size)*pr);ctx.beginPath();ctx.moveTo(...last);ctx.lineTo(...p);ctx.stroke();last=p}};
-  cv.onpointerup=cv.onpointercancel=()=>{
+  };
+  cv.oncontextmenu=e=>e.preventDefault();
+  cv.onpointerup=cv.onpointercancel=e=>{
+    if(fingers.delete(e.pointerId)){if(!fingers.size){down=false;ctx.globalCompositeOperation='source-over'}return}
+    if(e.pointerId!==first)return;
     if(preview){const m=preview;preview=null;if(Math.hypot(m.x2-m.x1,m.y2-m.y1)>=.5){snapMarks();WB.marks.push(m)}drawMarks()}
     down=false;ctx.globalCompositeOperation='source-over'};
   function textAt(e){

@@ -2,7 +2,7 @@
 <header class="top"><a class="logo" href="#/">MathQuest</a><nav><a data-nav="y8"></a><a data-nav="y10"></a><a data-nav="exams"></a></nav><span id="hdrTimer"></span><details class="tools"><summary>Tools</summary><div id="toolsMenu"></div></details><button id="themeBtn"></button></header><main id="app"></main><pre id="res"></pre>
 <script>localStorage.clear();location.hash='#/y8/l/5/practice';window.confirm=()=>true;window.NO_BFS=true;
 const DAY=new Date();DAY.setHours(0,0,0,0);let FAKE=DAY.getTime()+7*3600e3;window.LT_CLOCK=()=>FAKE;const at=(h,m,s=0)=>{FAKE=DAY.getTime()+((h*60+m)*60+s)*1000;ltTick()};</script>
-<script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/engine.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/ui.js"></script>
+<script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="data/graph.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/engine.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/ui.js"></script>
 <script>
 const out=[],bad=[];const log=s=>out.push(s),fail=s=>{bad.push(s);out.push('FAIL '+s)};
 const fill=c=>{const p=c.p;if(p.mc){c.el.querySelector(`input[value="${p.ans}"]`).checked=true}else{c.el.querySelector('input[type=text]').value=p.ansStr?p.ansStr.split(' ')[0].replace(/−/g,'-'):String(p.ans)}};
@@ -139,6 +139,58 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    const off=!card2.classList.contains('learned')&&!isLearned('y8',7)&&location.hash===before;card2.querySelector('.tc-learn').click();await wait(20);
    log(`learned: lesson button ${on} saved ${saved}, slide ${slOn}, card ${cardOn}, card undo ${off}, again ${isLearned('y8',7)}, bar "${document.querySelector('.lrnbar').textContent.trim()}"`);
    if(!on||!saved||!slOn||!cardOn||!off||!isLearned('y8',7)||!/1 \/ \d+ topics learned/.test(document.querySelector('.lrnbar').textContent))fail('mark as learned');setLearned('y8',7,false)}
+  // multi-touch: two fingers draw two lines at the same time on the slide pen and on the whiteboard
+  {location.hash='#/y8/l/7/slides';await wait(30);document.getElementById('pen').click();const cv=document.querySelector('.pencv'),b=cv.getBoundingClientRect(),n0=(PEN.ink[penSlide()]||[]).length;
+   const te=(t,id,x,y)=>cv.dispatchEvent(new PointerEvent(t,{clientX:b.left+x,clientY:b.top+y,pointerId:id,pointerType:'touch',isPrimary:id===11,bubbles:true}));
+   te('pointerdown',11,40,40);te('pointerdown',12,300,60);te('pointermove',11,80,50);te('pointermove',12,340,90);te('pointermove',11,120,60);te('pointermove',12,380,120);te('pointerup',11,120,60);te('pointerup',12,380,120);
+   const st=(PEN.ink[penSlide()]||[]).slice(n0);log(`pen multi-touch: ${st.length} new lines with ${st.map(x=>x.p.length).join(',')} points`);if(st.length!==2||st.some(x=>x.p.length<3))fail('pen multi-touch');
+   penUndo();penUndo();penToggle(false);localStorage.removeItem('maths.pen.y8.7')}
+  {document.querySelector('#toolsMenu [data-tool=board]').click();await wait(50);const o=document.querySelector('.ovl.wb');o.querySelector('[data-t=pen]').click();o.querySelector('[data-a=clear]').click();
+   const cv=o.querySelector('.wbcanvas'),r=cv.getBoundingClientRect(),dpr=cv.width/r.width,te=(t,id,x,y)=>cv.dispatchEvent(new PointerEvent(t,{clientX:r.left+x,clientY:r.top+y,pointerId:id,pointerType:'touch',bubbles:true}));
+   const at=(x,y)=>cv.getContext('2d').getImageData(Math.round(x*dpr),Math.round(y*dpr),1,1).data[3];
+   te('pointerdown',21,40,40);te('pointerdown',22,40,240);for(let k=1;k<=10;k++){te('pointermove',21,40+k*20,40);te('pointermove',22,40+k*20,240)}te('pointerup',21,240,40);te('pointerup',22,240,240);
+   log(`whiteboard multi-touch: ink on line 1 ${at(140,40)}, line 2 ${at(140,240)}`);if(!at(140,40)||!at(140,240))fail('whiteboard multi-touch');o.querySelector('[data-a=clear]').click();closeOverlay()}
+  // exit ticket levels: medium has 6 different options with one right, hard is typed on the keypad
+  {let bad=[],typed=0,tot=0;
+   for(const cid of COURSE_IDS)for(const l of allLessons(cid)){
+     const m=exitTicketSet(l,l.n*17+3,20,'medium');m.forEach((p,i)=>{const o=p.opts,want=p.mc?Math.min(6,p.choices.length):6;if(o.list.length!==want||new Set(o.list).size!==want)bad.push(`medium ${cid} ${l.n}: ${o.list.join(' | ')}`);
+       if(!p.mc){const okv=o.list[o.ok].replace(p.unit||'','').replace(/−/g,'-');if(!checkAnswer(p,okv))bad.push(`medium right option ${cid} ${l.n}`);o.list.forEach((t,j)=>{if(j!==o.ok&&checkAnswer(p,t.replace(p.unit||'','').replace(/−/g,'-')))bad.push(`medium two right ${cid} ${l.n}`)})}});
+     const h=exitTicketSet(l,l.n*17+3,20,'hard');tot++;if(h.every(p=>!p.opts))typed++;h.forEach(p=>{if(!p.opts&&!checkAnswer(p,xtAns(p).replace(/−/g,'-')))bad.push(`hard answer not accepted ${cid} ${l.n}: ${xtAns(p)}`)});
+     if(h.length!==20)bad.push('hard size '+l.n)}
+   log(`exit ticket levels: problems ${bad.length}, ${typed} of ${tot} hard tickets fully typed`);bad.slice(0,10).forEach(x=>log('  '+x));if(bad.length)fail('exit ticket levels');
+   const saved=localStorage.getItem('maths.xtmode');exitTicket('y8',lessonN('y8',5));const f=document.querySelector('.xtask form');f.querySelector('[data-lv=hard]').click();f.n.value=6;f.requestSubmit();await wait(200);
+   const o=document.querySelector('.ovl.xt'),B=o.querySelectorAll('.xtb'),boxes=o.querySelectorAll('.xtbox').length;
+   const ps=o.ps(),typeIn=(i,txt)=>{B[i].querySelector('.xtbox').click();for(const ch of txt)o.pad(ch==='-'?'−':ch);o.pad('go')};
+   B[0].querySelector('.xtbox').click();const padShown=!o.querySelector('.xtpad').hidden;o.pad('x');
+   // the right answer in block 1 with the keypad, a wrong one in block 2, the right one in block 3 with the keyboard
+   typeIn(0,xtAns(ps[0]));typeIn(1,'98765');
+   B[2].querySelector('.xtbox').click();for(const ch of xtAns(ps[2]))document.body.dispatchEvent(new KeyboardEvent('keydown',{key:ch==='−'?'-':ch,bubbles:true}));document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+   const cls=[0,1,2].map(i=>B[i].classList.contains('done-ok')?'right':B[i].classList.contains('done-no')?'wrong':'-');
+   log(`exit ticket hard: ${B.length} blocks, ${boxes} answer boxes, keypad opens ${padShown}, level "${o.querySelector('.xtlvl').textContent}", blocks ${cls.join(' ')}, score "${o.querySelector('.xtscore').textContent}"`);
+   if(!boxes||!padShown||!/Hard/.test(o.querySelector('.xtlvl').textContent)||cls.join()!=='right,wrong,right'&&!ps.slice(0,3).some(p=>p.opts))fail('exit ticket hard overlay');
+   closeOverlay();saved===null?localStorage.removeItem('maths.xtmode'):localStorage.setItem('maths.xtmode',saved)}
+  // topic map: every topic once, careers at the end, no loops; a topic is mastered with both answers right
+  {const savedM=JSON.stringify(ST.mastered);ST.mastered={};document.querySelector('#toolsMenu [data-tool=map]').click();await wait(80);const o=document.querySelector('.ovl.tmap'),G=o.G;
+   const topics=G.order.filter(k=>!G.N[k].job),jobs=G.order.filter(k=>G.N[k].job),lastCol=G.cols[G.cols.length-1];
+   const loops=G.order.filter(k=>G.N[k].deps.some(d=>G.N[d].d>=G.N[k].d));
+   const overlap=G.cols.some(c=>c.some((k,i)=>i&&G.N[c[i-1]].top+G.N[c[i-1]].h>G.N[k].top));
+   const roots=topics.filter(k=>!G.N[k].deps.length).length,bad=Object.entries(TOPIC_DEPS).flatMap(([k,v])=>[k,...v]).filter(k=>!G.N[k]).concat(CAREERS.flatMap(j=>j.needs).filter(k=>!G.N[k]));
+   log(`topic map: ${topics.length} topics, ${roots} starting topics, ${jobs.length} careers, ${G.cols.length} columns, ${o.querySelectorAll('.tmn').length} boxes, ${o.querySelectorAll('.tme').length} lines, loops ${loops.length}, overlap ${overlap}, unknown keys ${bad.join(',')||0}`);
+   const want=COURSE_IDS.reduce((s,c)=>s+allLessons(c).filter(l=>!l.review).length,0);
+   if(topics.length!==want||jobs.length!==CAREERS.length||!jobs.every(k=>lastCol.includes(k))||loops.length||overlap||bad.length||o.querySelectorAll('.tmn').length!==G.order.length)fail('topic map graph');
+   o.querySelector('.tmn[data-k="y8-2"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));await wait(20);const side=o.querySelector('.tmside');
+   const qs=TM.q.qs;log(`topic map panel: "${side.querySelector('h3').textContent}", questions ${qs.map(p=>p.level+(p.mc?' (choices)':'')).join(' + ')}, keypad ${side.querySelectorAll('.tmpad button').length} keys, dimmed ${o.querySelectorAll('.tmn.dim').length}`);
+   if(side.hidden||qs.length!==2||qs[0].lv!==1||qs[1].lv!==2||!o.querySelectorAll('.tmn.dim').length)fail('topic map panel');
+   // a wrong answer: not mastered, the solution is shown
+   const fill=(ok)=>TM.q.qs.forEach((p,i)=>{const q=side.querySelector(`.tmq[data-q="${i}"]`);if(p.mc)q.querySelectorAll('[data-o]')[ok?p.ans:(p.ans+1)%p.choices.length].click();else{const inp=q.querySelector('input');inp.value='';inp.focus();for(const ch of ok?xtAns(p):'99999')side.querySelector(`.tmpad [data-k="${ch==='-'?'−':ch}"]`).click()}});
+   fill(false);side.querySelector('[data-chk]').click();const sol=side.querySelectorAll('.tmsol ol').length,m1=isMastered('y8-2');
+   side.querySelector('[data-new]').click();const qs2=TM.q.qs;fill(true);side.querySelector('[data-chk]').click();await wait(10);
+   const kidReady=o.querySelector('.tmn[data-k="y8-6"]').classList.contains('st-ready')||!isMastered('y8-1');
+   log(`topic map check: wrong -> mastered ${m1}, solutions ${sol}; right -> mastered ${isMastered('y8-2')} (${side.querySelector('.tmres').textContent.trim()}), box green ${o.querySelector('.tmn[data-k="y8-2"]').classList.contains('st-done')}`);
+   if(m1||sol<1||!isMastered('y8-2')||!o.querySelector('.tmn[data-k="y8-2"]').classList.contains('st-done'))fail('topic map mastered');
+   o.querySelector('.tmn[data-k="job-acc"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));await wait(10);log(`career panel: "${side.querySelector('h3').textContent}", ${side.querySelectorAll('.tmchip').length} chips, ${side.querySelector('.lrnbar').textContent.trim()}`);
+   if(!/Accountant/.test(side.querySelector('h3').textContent)||!side.querySelectorAll('.tmchip').length)fail('career panel');
+   TM.sel=null;closeOverlay();ST.mastered=JSON.parse(savedM);saveState()}
   // whiteboard: draw, undo, text
   document.querySelector('#toolsMenu [data-tool=board]').click();await wait(50);
   const cv=document.querySelector('.wbcanvas'),r=cv.getBoundingClientRect(),ev=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{clientX:r.left+x,clientY:r.top+y,pointerId:1,bubbles:true,pointerType:'mouse'}));

@@ -2,7 +2,7 @@
 const LEVELS=['easy','medium','hard'];
 const STORE_KEY='maths.v2';
 let ST=(()=>{try{return JSON.parse(localStorage.getItem(STORE_KEY))||{}}catch(e){return{}}})();
-ST.done=ST.done||{};ST.exams=ST.exams||{};ST.learned=ST.learned&&typeof ST.learned==='object'?ST.learned:{};ST.theme=ST.theme||'system';
+ST.done=ST.done||{};ST.exams=ST.exams||{};ST.learned=ST.learned&&typeof ST.learned==='object'?ST.learned:{};ST.mastered=ST.mastered&&typeof ST.mastered==='object'?ST.mastered:{};ST.theme=ST.theme||'system';
 const saveState=()=>{try{localStorage.setItem(STORE_KEY,JSON.stringify(ST))}catch(e){}};
 
 // ---------- courses: plan chapters -> modules, plan rows -> topics (one card each) ----------
@@ -71,4 +71,7 @@ const lessonComplete=(cid,n)=>{const o=lessonProgress(cid,n);return !!o&&o.best>
 const isLearned=(cid,n)=>!!ST.learned[`${cid}-${n}`];
 const setLearned=(cid,n,v)=>{const k=`${cid}-${n}`;if(v)ST.learned[k]=new Date().toISOString().slice(0,10);else delete ST.learned[k];saveState()};
 const learnedCount=cid=>allLessons(cid).filter(l=>isLearned(cid,l.n)).length;
+// topics checked on the topic map (a medium and a hard question both right): ST.mastered['y8-5'] = date
+const isMastered=k=>!!ST.mastered[k];
+const setMastered=(k,v)=>{if(v)ST.mastered[k]=new Date().toISOString().slice(0,10);else delete ST.mastered[k];saveState()};
 const rndSeed=()=>Math.floor(Math.random()*1e9);
