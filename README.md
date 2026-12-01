@@ -76,6 +76,13 @@ Accounts are **off** until you add a Firebase config; without one the site is op
 3. **Firestore Database:** create it, then paste [`firestore.rules`](firestore.rules) into *Rules* and publish.
 4. In Firestore, add the document **`config/teachers`** with a field **`emails`** (array) holding the teachers' e-mail addresses in lower case. Only these addresses can register as teachers.
 
+**Main teacher** (signs in with the username `teacher`, no e-mail needed):
+1. *Authentication → Users → Add user*: e-mail `teacher@teachers.mathquest.local`, and the password you chose.
+2. Add `teacher@teachers.mathquest.local` to the `emails` list in `config/teachers`.
+3. Sign in on the site with username **teacher** and that password. The teacher profile is made at the first sign-in.
+
+Other teachers can be added the same way (`<name>@teachers.mathquest.local`, signing in as `<name>`), or register themselves with their real e-mail. The password is never stored in the site's files.
+
 Students' usernames become `<username>@students.mathquest.local` for Firebase (no mail is sent there). A student who forgets their password: remove them on the Students page and delete their account in *Authentication → Users*, then they can register again with the same username. Sign-in needs the internet; the site files themselves are not secret, so accounts organise access rather than lock the materials away.
 
 ## Videos

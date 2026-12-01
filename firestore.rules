@@ -19,7 +19,7 @@ service cloud.firestore {
         && (
           // students: username, name, year; the sign-in e-mail must be <username>@students.mathquest.local
           (d.role == 'student' && d.year in ['y8', 'y10'] && d.username is string
-             && d.username.matches('^[a-z0-9_.]{3,20}$')
+             && d.username.matches('^[a-z0-9_.]{3,20}$') && !d.username.matches('^(teacher|admin).*')
              && request.auth.token.email == d.username + '@students.mathquest.local')
           // teachers: only e-mail addresses on the list
           || (d.role == 'teacher' && !('year' in d) && !('username' in d) && onTeacherList())

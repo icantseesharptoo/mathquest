@@ -14,6 +14,8 @@ const isStudent=()=>AUTH.on&&!!(AUTH.profile&&AUTH.profile.role==='student');
 const allowedCourses=()=>isTeacher()?COURSE_IDS:AUTH.profile&&COURSE_IDS.includes(AUTH.profile.year)?[AUTH.profile.year]:[];
 const canSee=cid=>allowedCourses().includes(cid);
 const studentEmail=u=>`${u}@${window.STUDENT_EMAIL_DOMAIN||'students.mathquest.local'}`;
+// teachers made in the Firebase console can sign in with a username too: <username>@teachers.mathquest.local
+const teacherEmail=u=>`${u}@${window.TEACHER_EMAIL_DOMAIN||'teachers.mathquest.local'}`;
 const USERNAME_RE=/^[a-z0-9_.]{3,20}$/;
 
 function fbScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('could not load '+src.split('/').pop()));document.head.appendChild(s)})}
@@ -25,7 +27,14 @@ async function authInit(){
       AUTH.user=u;if(AUTH.busy)return;   // registration writes the profile itself
       AUTH.profile=null;
       if(u){try{const d=await AUTH.db.collection('users').doc(u.uid).get();
-        if(d.exists){AUTH.profile=d.data();AUTH.err=''}else{AUTH.err='This account has no profile: it may have been removed by a teacher.';await firebase.auth().signOut();return}}
+        if(d.exists){AUTH.profile=d.data();AUTH.err=''}
+        // a teacher account made in the Firebase console (for example the main teacher) gets its profile at the first
+        // sign-in; the rules allow it only for e-mail addresses on the teacher list
+        else if(!String(u.email).endsWith('@'+(window.STUDENT_EMAIL_DOMAIN||'students.mathquest.local'))){
+          const prof={role:'teacher',name:u.displayName||(u.email===teacherEmail('teacher')?'Main teacher':String(u.email).split('@')[0]),solved:0,t:{}};
+          try{await AUTH.db.collection('users').doc(u.uid).set({...prof,last:firebase.firestore.FieldValue.serverTimestamp()});AUTH.profile=prof;AUTH.err=''}
+          catch(e){AUTH.err=authMsg(e);await firebase.auth().signOut();return}}
+        else{AUTH.err='This account has no profile: it may have been removed by a teacher.';await firebase.auth().signOut();return}}
         catch(e){AUTH.err='Could not load your account: '+e.message}}
       AUTH.ready=true;authUI();route();
     });
@@ -77,7 +86,7 @@ function authPage(mode){
   app.innerHTML=`<div class="authbox"><h1>MathQuest</h1>
     <div class="tabs authtabs"><a href="#/login" class="${mode==='login'?'on':''}">Sign in</a>${tab('student','New student')}${tab('teacher','New teacher')}</div>
     ${AUTH.err?`<p class="fb no autherr">${esc(AUTH.err)}</p>`:''}
-    ${mode==='login'?`<form class="authform" data-f="login"><label>Username (students) or e-mail (teachers)<input name="id" autocomplete="username" required></label>
+    ${mode==='login'?`<form class="authform" data-f="login"><label>Username or e-mail<input name="id" autocomplete="username" required></label>
       <label>Password<input name="pw" type="password" autocomplete="current-password" required></label><button class="btn">Sign in</button></form>`
     :mode==='student'?`<form class="authform" data-f="student"><label>Username<input name="u" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_.]{3,20}" placeholder="e.g. tiger_7"><small>3–20 letters, digits, _ or . — you sign in with it</small></label>
       <label>Name<input name="name" required maxlength="40" autocomplete="name"></label>
@@ -93,9 +102,15 @@ function authPage(mode){
   f.onsubmit=async e=>{e.preventDefault();if(!window.firebase){AUTH.err='The sign-in service is not loaded yet.';return authPage(mode)}
     btn.disabled=true;AUTH.err='';const A=firebase.auth();
     try{
-      if(mode==='login'){const id=f.id.value.trim().toLowerCase();await A.signInWithEmailAndPassword(id.includes('@')?id:studentEmail(id),f.pw.value);return}
+      if(mode==='login'){const id=f.id.value.trim().toLowerCase();
+        if(id.includes('@'))await A.signInWithEmailAndPassword(id,f.pw.value);
+        // a username: a student first, then a teacher made in the console (such as the main teacher "teacher")
+        else try{await A.signInWithEmailAndPassword(studentEmail(id),f.pw.value)}
+          catch(err){if(!/invalid-credential|user-not-found|wrong-password|invalid-login/.test(err.code||''))throw err;await A.signInWithEmailAndPassword(teacherEmail(id),f.pw.value)}
+        return}
       let prof,email;
       if(mode==='student'){const u=f.u.value.trim().toLowerCase();if(!USERNAME_RE.test(u))throw new Error('The username can only have letters, digits, _ and . (3–20 of them).');
+        if(/^(teacher|admin)/.test(u))throw new Error('That username is kept for teachers. Choose another one.');
         prof={role:'student',username:u,name:f.name.value.trim(),year:f.year.value,solved:0,t:{}};email=studentEmail(u)}
       else{prof={role:'teacher',name:f.name.value.trim(),solved:0,t:{}};email=f.email.value.trim().toLowerCase()}
       if(!prof.name)throw new Error('Enter your name.');
