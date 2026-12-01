@@ -1,0 +1,50 @@
+rules_version = '2';
+// MathQuest: one small document per user in users/<uid>. Paste this into Firebase console → Firestore → Rules.
+// Teachers: add their e-mail addresses to the document config/teachers, field "emails" (an array of lower-case strings).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function isTeacher() {
+      return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().role == 'teacher';
+    }
+    function onTeacherList() {
+      return request.auth.token.email != null
+        && request.auth.token.email.lower() in get(/databases/$(db)/documents/config/teachers).data.emails;
+    }
+    function goodName(d) { return d.name is string && d.name.size() > 0 && d.name.size() <= 40; }
+    function newProfile(d) {
+      return d.keys().hasOnly(['role', 'name', 'username', 'year', 'solved', 't', 'last'])
+        && goodName(d) && d.solved == 0 && d.t is map && d.t.size() == 0 && d.last == request.time
+        && (
+          // students: username, name, year; the sign-in e-mail must be <username>@students.mathquest.local
+          (d.role == 'student' && d.year in ['y8', 'y10'] && d.username is string
+             && d.username.matches('^[a-z0-9_.]{3,20}$')
+             && request.auth.token.email == d.username + '@students.mathquest.local')
+          // teachers: only e-mail addresses on the list
+          || (d.role == 'teacher' && !('year' in d) && !('username' in d) && onTeacherList())
+        );
+    }
+    // a user may only add to their own counters
+    function progressOnly() {
+      let d = request.resource.data;
+      return d.diff(resource.data).affectedKeys().hasOnly(['solved', 't', 'last'])
+        && d.solved is int && d.solved >= resource.data.solved && d.solved <= resource.data.solved + 500
+        && d.t is map && d.t.size() <= 300 && d.last == request.time;
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isTeacher());
+      allow create: if signedIn() && request.auth.uid == uid && newProfile(request.resource.data);
+      allow update: if signedIn() && ((request.auth.uid == uid && progressOnly())
+        // a teacher may move a student to the other year
+        || (isTeacher() && resource.data.role == 'student'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['year'])
+            && request.resource.data.year in ['y8', 'y10']));
+      allow delete: if isTeacher() && resource.data.role == 'student';
+    }
+    // the teacher list is read only by these rules, never by the site
+    match /config/{doc} {
+      allow read, write: if false;
+    }
+  }
+}

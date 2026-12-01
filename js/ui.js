@@ -14,10 +14,11 @@ $('#themeBtn').onclick=()=>{ST.theme={system:'light',light:'dark',dark:'system'}
 applyTheme();
 $('#hdrTimer').innerHTML=timerHTML();
 let CUR=null;   // the topic being shown, for exit ticket and battle
-const classTools=()=>`<button data-tool="exit" ${CUR?'':'disabled title="Open a topic first"'}>🎟 Exit ticket</button><button data-tool="battle" ${CUR?'':'disabled title="Open a topic first"'}>⚔️ Battle</button><button data-tool="board">🖊 Whiteboard</button><button data-tool="nf">🔢 Number facts</button><button data-tool="map">🌳 Topic map</button>${COURSE_IDS.map(c=>`<button data-tool="seat" data-cid="${c}">🪑 ${course(c).name} seats</button>`).join('')}<hr>`;
+// seating plans, exit ticket and battle are for teachers (everyone when accounts are off)
+const classTools=()=>`${isTeacher()?`<button data-tool="exit" ${CUR?'':'disabled title="Open a topic first"'}>🎟 Exit ticket</button><button data-tool="battle" ${CUR?'':'disabled title="Open a topic first"'}>⚔️ Battle</button>`:''}<button data-tool="board">🖊 Whiteboard</button><button data-tool="nf">🔢 Number facts</button><button data-tool="map">🌳 Topic map</button>${isTeacher()?COURSE_IDS.map(c=>`<button data-tool="seat" data-cid="${c}">🪑 ${course(c).name} seats</button>`).join(''):''}<hr>`;
 const refreshTools=()=>{$('#toolsMenu').innerHTML=classTools()+toolLinks()};refreshTools();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b||b.disabled)return;const d=b.closest('details');if(d)d.open=false;
-  if(b.dataset.tool==='board')whiteboard();else if(b.dataset.tool==='map')topicMap();else if(b.dataset.tool==='nf')numberFacts();else if(b.dataset.tool==='seat')seating(b.dataset.cid);else if(CUR&&b.dataset.tool==='exit')exitTicket(CUR.cid,CUR.l);else if(CUR&&b.dataset.tool==='battle')battle(CUR.cid,CUR.l)});
+  if(b.dataset.tool==='board')whiteboard();else if(b.dataset.tool==='map')topicMap();else if(b.dataset.tool==='nf')numberFacts();else if(b.dataset.tool==='seat'&&isTeacher())seating(b.dataset.cid);else if(!isTeacher())return;else if(CUR&&b.dataset.tool==='exit')exitTicket(CUR.cid,CUR.l);else if(CUR&&b.dataset.tool==='battle')battle(CUR.cid,CUR.l)});
 window.onLessonWarn=()=>CUR?`<button data-tool="exit" class="btn">Open exit ticket</button>`:'';
 
 // ---------- problem card ----------
@@ -34,7 +35,7 @@ function problemCard(p,o={}){
   const value=()=>{if(p.mc){const c=$('input:checked',el);return c?c.value:''}return $('input[type=text]',el).value.trim()};
   const card={el,p,value,ok:null,tries:0,
     check(){const v=value();if(v===''){$('.fb',el).className='fb';$('.fb',el).textContent='Enter an answer.';return}
-      const ok=checkAnswer(p,v);card.tries++;
+      const ok=checkAnswer(p,v),first=card.ok!==true;card.tries++;if(ok&&first&&o.topic)countSolved(o.topic);
       if(ok){card.ok=true;el.className='q ok';$('.status',el).textContent='Correct';$('.fb',el).className='fb ok';$('.fb',el).textContent='';$('.sol',el).hidden=false}
       else{if(card.ok!==true)card.ok=false;el.className='q no';$('.status',el).textContent='Not correct';$('.fb',el).className='fb no';$('.fb',el).textContent=''}
       if(o.onChange)o.onChange(card)}};
@@ -53,9 +54,9 @@ function setNav(k){$$('header nav a').forEach(a=>a.classList.toggle('on',a.datas
 
 function home(){
   setNav('');
-  app.innerHTML=`<h1>Mathematics</h1><div class="cards">${COURSE_IDS.map(id=>{const c=course(id);return `<a class="card" href="#/${id}"><div class="t">${c.name}</div><div class="m">${c.modules.length} modules · ${allLessons(id).length} topics${learnedCount(id)?` · <b class="lrn">${learnedCount(id)} learned</b>`:''}</div><div class="m small">From ${c.source}</div><div class="go">Open →</div></a>`}).join('')}
+  app.innerHTML=`<h1>Mathematics</h1><div class="cards">${allowedCourses().map(id=>{const c=course(id);return `<a class="card" href="#/${id}"><div class="t">${c.name}</div><div class="m">${c.modules.length} modules · ${allLessons(id).length} topics${learnedCount(id)?` · <b class="lrn">${learnedCount(id)} learned</b>`:''}</div><div class="m small">From ${c.source}</div><div class="go">Open →</div></a>`}).join('')}
     <button class="card tmcard" data-tool="map"><div class="t">🌳 Topic map</div><div class="m">All topics as a tree, from the basics to careers. ${Object.keys(ST.mastered).length?`<b class="lrn">${Object.keys(ST.mastered).length} mastered</b>`:'Check each topic with a medium and a hard question.'}</div><div class="go">Open →</div></button>
-    <a class="card" href="#/exams"><div class="t">Exams</div><div class="m">${examDefs('y8').length+examDefs('y10').length} tests and exams</div><div class="go">Open →</div></a></div>
+    <a class="card" href="#/exams"><div class="t">Exams</div><div class="m">${allowedCourses().reduce((s,c)=>s+examDefs(c).length,0)} tests and exams</div><div class="go">Open →</div></a></div>
     <h2>Classroom tools</h2><div class="cards">${TOOLS.map(t=>`<a class="card" href="${t.u}" target="_blank" rel="noopener"><div class="t">${t.n} ↗</div><div class="m">${t.d}</div></a>`).join('')}<div class="card"><div class="t">Lesson timer</div><div class="m">40 minutes, with a sound when 5 minutes are left. It is at the top of every page and in full-screen slides.</div><div style="margin-top:.6rem">${timerHTML()}</div></div></div>`;
   ltTick();
 }
@@ -119,7 +120,7 @@ function practice(cid,l){
   const body=$('#tabBody');let seed=rndSeed(),cards=[],extra=0;
   body.innerHTML=`<div class="row"><span class="stat">Correct <span id="cc">0</span> / <span id="ct">12</span></span><div class="progress"><i id="pb" style="width:0"></i></div><span class="sp"></span><button class="btn alt" id="more">More questions</button><button class="btn" id="newset">New set</button></div><div id="qs"></div>`;
   const upd=()=>{const first=cards.slice(0,12),c=first.filter(x=>x.ok===true).length;$('#cc').textContent=c;$('#ct').textContent=first.length;$('#pb').style.width=(c/first.length*100)+'%';markLessonDone(cid,l.n,c,first.length)};
-  const add=(ps,start)=>ps.forEach((p,i)=>{const c=problemCard(p,{title:`Question ${start+i+1}`,onChange:upd});cards.push(c);$('#qs').appendChild(c.el)});
+  const add=(ps,start)=>ps.forEach((p,i)=>{const c=problemCard(p,{title:`Question ${start+i+1}`,onChange:upd,topic:`${cid}-${l.n}`});cards.push(c);$('#qs').appendChild(c.el)});
   const build=()=>{cards=[];$('#qs').innerHTML='';add(lessonProblems(cid,l,12,seed),0);upd()};
   $('#newset').onclick=()=>{seed=rndSeed();extra=0;build();window.scrollTo(0,0)};
   $('#more').onclick=()=>{extra++;add(lessonProblems(cid,l,6,seed+extra*977,[1,1,2,0,1,2]),cards.length)};
@@ -224,11 +225,12 @@ document.addEventListener('keydown',e=>{
 function examsPage(){
   setNav('exams');
   const link=d=>{const b=ST.exams[d.id];return `<a class="examlink" href="#/exam/${d.id}"><b>${d.title}</b><small>${d.n} questions · ${d.min} min</small>${b?`<div class="best">Best ${b.best} / ${b.total}</div>`:''}</a>`};
-  app.innerHTML=`<h1>Exams</h1>${COURSE_IDS.map(cid=>{const ds=examDefs(cid);return `<h2>${course(cid).name}</h2><h3>Final exam</h3><div class="examgrid">${ds.filter(d=>d.kind==='final').map(link).join('')}</div><h3 style="margin-top:1rem">Module tests</h3><div class="examgrid">${ds.filter(d=>d.kind==='module').map(link).join('')}</div>`}).join('')}`;
+  const paper=d=>`<div class="examlink paperlink"><b>${course(d.cid).name} · ${d.title}</b><small>${d.n} questions · ${d.min} min · A4</small><div class="row"><a class="btn alt" href="#/paper/${d.id}/sheet/2026">Exam sheet</a><a class="btn alt" href="#/paper/${d.id}/answers/2026">Answer key</a></div></div>`;
+  app.innerHTML=`<h1>Exams</h1>${isTeacher()?`<h2>Paper exams</h2><p class="note">Printable exam sheets with answer keys. Open one, then use 🖨 Print or save as PDF.</p><div class="examgrid">${PAPER_EXAMS.map(paper).join('')}</div>`:''}${allowedCourses().map(cid=>{const ds=examDefs(cid);return `<h2>${course(cid).name}</h2><h3>Final exam</h3><div class="examgrid">${ds.filter(d=>d.kind==='final').map(link).join('')}</div><h3 style="margin-top:1rem">Module tests</h3><div class="examgrid">${ds.filter(d=>d.kind==='module').map(link).join('')}</div>`}).join('')}`;
 }
 function examPage(id){
   setNav('exams');clearInterval(TIMER);
-  const cid=id.split('-')[0],def=COURSE_IDS.includes(cid)&&examDefs(cid).find(d=>d.id===id);
+  const cid=id.split('-')[0],def=canSee(cid)&&examDefs(cid).find(d=>d.id===id);
   if(!def){app.innerHTML='<h1>Not found</h1>';return}
   app.innerHTML=`${crumbs(['Home','#/'],['Exams','#/exams'],[def.title])}<h1>${def.title}</h1><p>${def.n} questions · ${def.min} minutes · ${def.sub}</p><button class="btn" id="start">Start</button>`;
   $('#start').onclick=()=>runExam(def);
@@ -242,7 +244,7 @@ function runExam(def){
   const submit=()=>{
     if(done)return;done=true;clearInterval(TIMER);let score=0;
     cards.forEach(c=>{const v=c.value(),ok=v!==''&&checkAnswer(c.p,v);if(ok)score++;c.el.className='q '+(ok?'ok':'no');$('.status',c.el).textContent=ok?'Correct':(v===''?'No answer':'Not correct');$('.sol',c.el).hidden=false;$$('input',c.el).forEach(i=>i.disabled=true)});
-    const b=ST.exams[def.id]||{best:0,total:def.n};b.best=Math.max(b.best,score);b.total=def.n;ST.exams[def.id]=b;saveState();
+    const b=ST.exams[def.id]||{best:0,total:def.n};b.best=Math.max(b.best,score);b.total=def.n;ST.exams[def.id]=b;saveState();countSolved(def.id,score);
     $('.timer').innerHTML=`<span class="result">Score ${score} / ${def.n} · ${Math.round(score/def.n*100)}%</span><span class="sp"></span><a class="btn alt" href="#/exams">All exams</a><a class="btn" href="#/exam/${def.id}">Try again</a>`;
     window.scrollTo(0,0);
   };
@@ -253,11 +255,19 @@ function runExam(def){
 // ---------- router ----------
 function route(){
   clearInterval(TIMER);DECK=null;CUR=null;closeOverlay();setTimeout(fsState);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  document.body.classList.remove('paperview');document.title='MathQuest';
   const p=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean);
+  if(AUTH.on){
+    if(!AUTH.ready){app.innerHTML='<p class="note authwait">Signing in…</p>';return}
+    if(!AUTH.profile)return authPage(p[0]==='register'?p[1]:'login');
+    if(p[0]==='login'||p[0]==='register'){location.replace('#/');return home()}
+  }
   if(!p.length)return home();
+  if(p[0]==='students')return studentsPage();
+  if(p[0]==='paper')return paperPage(p[1],p[2],p[3]);
   if(p[0]==='exams')return examsPage();
   if(p[0]==='exam')return examPage(p[1]);
-  if(COURSE_IDS.includes(p[0])){
+  if(COURSE_IDS.includes(p[0])&&canSee(p[0])){
     if(p[1]==='l')return lessonPage(p[0],+p[2],['practice','videos'].includes(p[3])?p[3]:'slides',p[4]);
     return coursePage(p[0]);
   }

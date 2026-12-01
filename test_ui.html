@@ -2,7 +2,7 @@
 <header class="top"><a class="logo" href="#/">MathQuest</a><nav><a data-nav="y8"></a><a data-nav="y10"></a><a data-nav="exams"></a></nav><span id="hdrTimer"></span><details class="tools"><summary>Tools</summary><div id="toolsMenu"></div></details><button id="themeBtn"></button></header><main id="app"></main><pre id="res"></pre>
 <script>localStorage.clear();location.hash='#/y8/l/5/practice';window.confirm=()=>true;window.NO_BFS=true;
 const DAY=new Date();DAY.setHours(0,0,0,0);let FAKE=DAY.getTime()+7*3600e3;window.LT_CLOCK=()=>FAKE;const at=(h,m,s=0)=>{FAKE=DAY.getTime()+((h*60+m)*60+s)*1000;ltTick()};</script>
-<script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="data/graph.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/engine.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/ui.js"></script>
+<script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="data/graph.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/engine.js"></script><script src="js/auth.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/ui.js"></script>
 <script>
 const out=[],bad=[];const log=s=>out.push(s),fail=s=>{bad.push(s);out.push('FAIL '+s)};
 const fill=c=>{const p=c.p;if(p.mc){c.el.querySelector(`input[value="${p.ans}"]`).checked=true}else{c.el.querySelector('input[type=text]').value=p.ansStr?p.ansStr.split(' ')[0].replace(/−/g,'-'):String(p.ans)}};
@@ -191,6 +191,34 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    o.querySelector('.tmn[data-k="job-acc"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));await wait(10);log(`career panel: "${side.querySelector('h3').textContent}", ${side.querySelectorAll('.tmchip').length} chips, ${side.querySelector('.lrnbar').textContent.trim()}`);
    if(!/Accountant/.test(side.querySelector('h3').textContent)||!side.querySelectorAll('.tmchip').length)fail('career panel');
    TM.sel=null;closeOverlay();ST.mastered=JSON.parse(savedM);saveState()}
+  // accounts: signed out -> sign-in page; a Year 8 student sees only Year 8 and no teacher tools; correct answers are counted
+  {const keep={on:AUTH.on,ready:AUTH.ready,profile:AUTH.profile};AUTH.on=true;AUTH.ready=true;AUTH.profile=null;AUTH.err='';
+   location.hash='#/y8';await wait(30);const login=!!document.querySelector('.authform[data-f=login]');location.hash='#/register/student';await wait(30);
+   const reg=document.querySelector('.authform[data-f=student]'),fields=reg?[...reg.querySelectorAll('input')].map(i=>i.name).filter((x,i,a)=>a.indexOf(x)===i).join(','):'';
+   AUTH.profile={role:'student',name:'Test Student',username:'tester',year:'y8',solved:0,t:{}};authUI();
+   location.hash='#/y10';await wait(30);const homeCards=[...document.querySelectorAll('#app .cards .card .t')].map(e=>e.textContent);
+   location.hash='#/exams';await wait(30);const ex=document.querySelector('#app').textContent,y10ex=/Year 10/.test(ex),paperShown=!!document.querySelector('.paperlink');
+   refreshTools();const tools=document.querySelector('#toolsMenu').textContent,teacherTools=/seats|Exit ticket|Battle/.test(tools);
+   const nav=[...document.querySelectorAll('header nav a')].filter(a=>!a.hidden).map(a=>a.dataset.nav).join(',');
+   location.hash='#/y8/l/5/practice';await wait(40);const c0=CARDS()[0],p0=c0.p;const inp=c0.el.querySelector('input[type=text]');
+   if(p0.mc)c0.el.querySelectorAll('input[type=radio]')[p0.ans].checked=true;else inp.value=xtAns(p0).replace(/−/g,'-');c0.check();c0.check();
+   const pend=JSON.stringify(AUTH.pending),who=document.querySelector('#who').textContent;
+   log(`accounts: signed out -> sign-in form ${login}, student form fields ${fields}; Y8 student: home ${homeCards.join(' | ')}, Year 10 exams ${y10ex}, paper exams ${paperShown}, teacher tools ${teacherTools}, nav ${nav}, pending ${pend}, header "${who}"`);
+   if(!login||fields!=='u,name,year,pw'||homeCards.some(t=>/Year 10/.test(t))||!homeCards.some(t=>/Year 8/.test(t))||y10ex||paperShown||teacherTools||/y10/.test(nav)||AUTH.pending.n!==1||AUTH.pending.t.y8_5!==1)fail('accounts: student view');
+   AUTH.profile={role:'teacher',name:'Teacher',solved:0,t:{}};authUI();location.hash='#/exams';await wait(30);const tp=document.querySelectorAll('.paperlink').length;refreshTools();
+   log(`accounts: teacher sees ${tp} paper exams, teacher tools ${/seats/.test(document.querySelector('#toolsMenu').textContent)}, Students link ${!!document.querySelector('header nav a[data-nav=students]')}`);
+   if(tp!==PAPER_EXAMS.length||!/seats/.test(document.querySelector('#toolsMenu').textContent))fail('accounts: teacher view');
+   clearTimeout(AUTH.timer);AUTH.timer=0;AUTH.pending={n:0,t:{}};Object.assign(AUTH,keep);authUI();refreshTools()}
+  // paper exams: every question has marks, the sheet and its answer key match, the same version gives the same paper
+  {const out=[];for(const d of PAPER_EXAMS){const a=paperProblems(d,2026),b=paperProblems(d,2026),c=paperProblems(d,7);
+     const same=a.map(p=>p.k).join()===b.map(p=>p.k).join(),diff=a.map(p=>p.k).join()!==c.map(p=>p.k).join(),dup=new Set(a.map(p=>p.k)).size!==a.length;
+     const tot=a.reduce((s,p)=>s+p.mk,0),bad=a.filter(p=>![1,2,3].includes(p.mk)).length,outside=a.filter(p=>!d.mods.some(m=>course(d.cid).modules[m-1].lessons.some(l=>l.skills.includes(p.skill)))).length;
+     out.push(`${d.id}: ${a.length} q, ${tot} marks, outside the modules ${outside}`);
+     if(a.length!==d.n||!same||!diff||dup||bad||outside)fail('paper '+d.id)}
+   location.hash='#/paper/y8-sequences/sheet/2026';await wait(40);const qn=document.querySelectorAll('.paper .pq').length,pv=document.body.classList.contains('paperview');
+   location.hash='#/paper/y8-sequences/answers/2026';await wait(40);const kn=document.querySelectorAll('.pkey tbody tr').length;
+   location.hash='#/y8';await wait(20);const back=!document.body.classList.contains('paperview');
+   log(`paper exams: ${out.join('; ')}; sheet ${qn} questions, key ${kn} rows, print view ${pv}, back to normal ${back}`);if(qn!==16||kn!==16||!pv||!back)fail('paper page')}
   // whiteboard: draw, undo, text
   document.querySelector('#toolsMenu [data-tool=board]').click();await wait(50);
   const cv=document.querySelector('.wbcanvas'),r=cv.getBoundingClientRect(),ev=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{clientX:r.left+x,clientY:r.top+y,pointerId:1,bubbles:true,pointerType:'mouse'}));

@@ -84,6 +84,7 @@ function topicMap(){
 
   function panel(k){
     const n=G.N[k];
+    if(!n.job&&!canSee(n.cid)){side.innerHTML=`<button class="tmx" aria-label="Close">✕</button><div class="tmtag" style="--mc:${n.m.color}">${course(n.cid).name} · topic ${n.l.n}</div><h3>${esc(n.l.title)}</h3><p class="note">This topic is in ${course(n.cid).name}. You can see where it fits, but its questions are for ${course(n.cid).name} students.</p>`;$('.tmx',side).onclick=()=>select(null);return}
     if(n.job){const up=[...tmUp(G,k)].sort((a,b)=>G.N[a].d-G.N[b].d),m=up.filter(isMastered),next=up.filter(x=>tmState(G,x)==='ready');
       side.innerHTML=`<button class="tmx" aria-label="Close">✕</button><div class="tmjob">${n.job.icon}</div><h3>${esc(n.job.name)}</h3><p>${esc(n.job.text)}</p>
         <div class="lrnbar"><b>${m.length} / ${up.length}</b> topics mastered<div class="progress"><i style="width:${m.length/up.length*100}%"></i></div></div>
@@ -127,7 +128,7 @@ function topicMap(){
       q.classList.add('checked',ok?'ok':'no');$$('input',q).forEach(x=>x.disabled=true);if(p.mc)$$('[data-o]',q)[p.ans].classList.add('right');
       $('.tmsol',q).innerHTML=ok?'<b class="ok">✓ Correct</b>':`<b class="no">✗ Answer: ${ansText(p)}</b><ol class="sol">${p.steps.map(s=>`<li>${s}</li>`).join('')}</ol>`;return ok});
     $('[data-chk]',side).disabled=true;
-    const all=res.every(Boolean);
+    const all=res.every(Boolean);countSolved(k,res.filter(Boolean).length);
     if(all&&!isMastered(k)){setMastered(k,true);draw()}
     $('.tmres',side).innerHTML=all?`<div class="tmwin">🎉 Mastered! ${G.N[k].kids.filter(x=>tmState(G,x)==='ready').length?'New topics are ready to learn.':''}</div>`
       :`<div class="tmno">${res.filter(Boolean).length} of 2 correct. Look at the solution, then try <b>New questions</b>.</div>`;

@@ -58,6 +58,25 @@ Interactive maths lessons for Year 8 and Year 10. Open `index.html` in Chrome or
 - **Fits any screen.** Text, buttons and slides scale with the size of the window, and full-screen slides get bigger again for a projector. The exit ticket tries several block layouts and numbers of columns, and uses the one with the largest text that still fits on the screen. Wording that is the same in every block is shown once, above the blocks.
 - **Tools menu.** Also links to [Wheel of names](https://spinthewheel.io/), [Bouncy Balls](https://bouncyballs.org/) (noise meter) and the [Kahoot channel](https://create.kahoot.it/channel/fb860daf-26f1-43c6-913f-98baf1ad0633).
 - **Practice** (12 random questions per topic, with hints and worked solutions), **module tests** and a **final exam** for each year.
+- **Paper exams** (teachers, on the Exams page): printable A4 exam sheets with a separate answer key (answers, marks and worked solutions). Each has a version number: a sheet and an answer key with the same version always match, and *New version* makes the same test with other numbers. Use *🖨 Print or save as PDF*. The papers are listed in `PAPER_EXAMS` in `js/paper.js`. Questions are ordered from easy to hard; marks (1–3) come from the level and the number of working steps, and multiple-choice questions are worth less. Ready-made PDFs (version 2026) are in [`exams/`](exams/):
+  - Year 8: [Number](exams/Y8_Number_exam.pdf) ([answers](exams/Y8_Number_answers.pdf)), [Algebra](exams/Y8_Algebra_exam.pdf) ([answers](exams/Y8_Algebra_answers.pdf)), [Sequences](exams/Y8_Sequences_exam.pdf) ([answers](exams/Y8_Sequences_answers.pdf))
+  - Year 10: [Number and algebra](exams/Y10_Number_and_Algebra_exam.pdf) ([answers](exams/Y10_Number_and_Algebra_answers.pdf))
+
+## Accounts (Firebase)
+Accounts are **off** until you add a Firebase config; without one the site is open to everyone and progress stays in the browser, as before.
+
+- **Students** register with a **username**, their **name** and **Year 8 or Year 10** (plus a password). They see only their year: its course, exams and topic-map questions. Seating plans, exit ticket and battle are hidden for them.
+- **Teachers** register with an e-mail address that is on the teacher list. They see everything, the paper exams, and a **Students** page: every student with their year, number of correct answers, last activity and correct answers per topic. A teacher can move a student to the other year or remove them.
+- **What is sent to Firebase:** one small document per user: role, name, username and year (students), the total number of correctly solved problems, the number per topic or exam, and the time of the last update. Answers, questions, seating plans and drawings stay in the browser. Correct answers are added up and sent at most every 15 seconds, and when the page is closed.
+- Counted: practice questions answered correctly (first time only), correct answers in an online exam when it is submitted, and correct answers on the topic map.
+
+**Setting up (once):**
+1. In the [Firebase console](https://console.firebase.google.com) create a project, then add a **Web app**. Copy its config into `js/firebase-config.js` (`window.FIREBASE_CONFIG={apiKey:…, authDomain:…, projectId:…, appId:…}`).
+2. **Authentication → Sign-in method:** turn on **Email/Password**. Under *Settings → Authorized domains*, add the address where the site is hosted (for example `yourname.github.io`).
+3. **Firestore Database:** create it, then paste [`firestore.rules`](firestore.rules) into *Rules* and publish.
+4. In Firestore, add the document **`config/teachers`** with a field **`emails`** (array) holding the teachers' e-mail addresses in lower case. Only these addresses can register as teachers.
+
+Students' usernames become `<username>@students.mathquest.local` for Firebase (no mail is sent there). A student who forgets their password: remove them on the Students page and delete their account in *Authentication → Users*, then they can register again with the same username. Sign-in needs the internet; the site files themselves are not secret, so accounts organise access rather than lock the materials away.
 
 ## Videos
 **Interactive videos (H5P style).** When the site is opened through a web address, videos play in interactive mode. The video stops at checkpoints (by default at 30%, 60% and 85% of its length) and asks a 4-option question from the topic. A wrong answer shows the worked solution, and *Watch that part again* rewinds. After answering, close the question with ✕ or *Continue*. At the end, a summary quiz of three questions gives the total score. Markers on the timeline show each question and turn green or red once it is answered. Use *✎ Edit questions* to move or delete checkpoints, add a topic question at the current time, or write your own question. These changes are saved in the browser. Untick *Interactive* to use the plain YouTube player.
@@ -75,6 +94,8 @@ Year 8 topics embed videos from the playlist *Cambridge Lower Secondary Mathemat
 | `js/demos.js` | Interactive demos. |
 | `js/timer.js` | 40-minute lesson timer. |
 | `js/tools.js`, `css/tools.css` | Exit ticket and battle mode, plus the styles for all the overlay tools. |
+| `js/auth.js`, `js/firebase-config.js`, `firestore.rules` | Accounts: sign-in and registration, what each user may see, counting correct answers, the teachers' Students page, and the Firestore security rules. |
+| `js/paper.js`, `exams/` | Printable paper exams and answer keys, and the ready-made PDFs. |
 | `js/tmap.js`, `data/graph.js` | Topic map: drawing the tree and the mastery check, and which topics build on which, plus the careers. |
 | `js/board.js` | Whiteboard and its task mode. |
 | `js/memes.js`, `js/seats.js`, `js/numfacts.js`, `css/class.css` | Meme slide, seating plans and number facts. |
