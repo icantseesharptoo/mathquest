@@ -25,12 +25,14 @@ service cloud.firestore {
           || (d.role == 'teacher' && !('year' in d) && !('username' in d) && onTeacherList())
         );
     }
-    // a user may only add to their own counters
+    // a user may only add to their own counters, mark topics mastered (m: {y8_5: '2026-12-01'}) and change their name
     function progressOnly() {
       let d = request.resource.data;
-      return d.diff(resource.data).affectedKeys().hasOnly(['solved', 't', 'last'])
+      return d.diff(resource.data).affectedKeys().hasOnly(['solved', 't', 'last', 'm', 'name'])
         && d.solved is int && d.solved >= resource.data.solved && d.solved <= resource.data.solved + 500
-        && d.t is map && d.t.size() <= 300 && d.last == request.time;
+        && d.t is map && d.t.size() <= 300 && d.last == request.time
+        && (!('m' in d) || (d.m is map && d.m.size() <= 300))
+        && goodName(d);
     }
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isTeacher());

@@ -208,6 +208,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    AUTH.profile={role:'teacher',name:'Teacher',solved:0,t:{}};authUI();location.hash='#/exams';await wait(30);const tp=document.querySelectorAll('.paperlink').length;refreshTools();
    log(`accounts: teacher sees ${tp} paper exams, teacher tools ${/seats/.test(document.querySelector('#toolsMenu').textContent)}, Students link ${!!document.querySelector('header nav a[data-nav=students]')}`);
    if(tp!==PAPER_EXAMS.length||!/seats/.test(document.querySelector('#toolsMenu').textContent))fail('accounts: teacher view');
+   // the Students page with a stand-in database: list and progress grid
+   {const docs=[{id:'a',d:{role:'student',name:'Ann',username:'ann',year:'y8',solved:12,t:{y8_1:7,y8_2:5,y8_m1:4},m:{y8_1:'2026-12-01'}}},{id:'b',d:{role:'student',name:'Bob',username:'bob',year:'y8',solved:3,t:{y8_2:3}}},{id:'c',d:{role:'student',name:'Cy',username:'cy',year:'y10',solved:1,t:{y10_4:1}}}];
+    const db0=AUTH.db;AUTH.db={collection:()=>({where:()=>({get:async()=>({docs:docs.map(x=>({id:x.id,data:()=>x.d}))})})})};
+    localStorage.setItem('maths.sview','list');localStorage.setItem('maths.syear','all');location.hash='#/students';await wait(60);
+    const lrows=document.querySelectorAll('.stable tr[data-id]').length;document.querySelector('.tabs a[data-v=grid]').click();await wait(20);
+    const g=document.querySelector('.sgrid'),grow=g?[...g.querySelectorAll('tbody tr')].map(r=>r.querySelector('th').textContent):[],cols=g?g.querySelectorAll('thead tr:nth-child(2) th').length:0;
+    const ann=g&&g.querySelector('tbody tr'),c1=ann&&ann.querySelectorAll('td')[2],foot=g&&g.querySelectorAll('tfoot td')[3];
+    log(`students page: list ${lrows} rows; grid rows ${grow.join(',')}, ${cols} columns, Ann topic 1 "${c1&&c1.textContent}" mastered ${c1&&c1.classList.contains('ms')}, class row topic 2 "${foot&&foot.textContent}"`);
+    if(lrows!==3||grow.join()!=='Ann,Bob'||cols!==allLessons('y8').length+examDefs('y8').length||!c1||c1.textContent!=='7✓'||!c1.classList.contains('ms')||!foot||foot.textContent!=='2')fail('students page');
+    localStorage.removeItem('maths.sview');localStorage.removeItem('maths.syear');AUTH.db=db0}
    clearTimeout(AUTH.timer);AUTH.timer=0;AUTH.pending={n:0,t:{}};Object.assign(AUTH,keep);authUI();refreshTools()}
   // paper exams: every question has marks, the sheet and its answer key match, the same version gives the same paper
   {const out=[];for(const d of PAPER_EXAMS){const a=paperProblems(d,2026),b=paperProblems(d,2026),c=paperProblems(d,7);

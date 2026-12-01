@@ -4,7 +4,7 @@
      and get the 👩‍🏫 Students page.
    Firestore keeps one small document per user, users/<uid>:
      {role, name, username (students), year (students), solved: total correct answers, t: {y8_5: correct answers in
-      that topic, …}, last: time of the last update}
+      that topic, …}, m: {y8_5: date the topic was passed on the topic map, …}, last: time of the last update}
    Nothing else is sent: no answers, no questions, no seating plan. Correct answers are added up in the browser and
    sent at most every 15 seconds (and when the page is closed). */
 const FB_SDK='https://www.gstatic.com/firebasejs/10.12.2';
@@ -27,7 +27,9 @@ async function authInit(){
       AUTH.user=u;if(AUTH.busy)return;   // registration writes the profile itself
       AUTH.profile=null;
       if(u){try{const d=await AUTH.db.collection('users').doc(u.uid).get();
-        if(d.exists){AUTH.profile=d.data();AUTH.err=''}
+        if(d.exists){AUTH.profile=d.data();AUTH.err='';
+          // a student's mastered topics come from their account, so on a shared computer nobody gets someone else's
+          if(AUTH.profile.role==='student'){ST.mastered={...(AUTH.profile.m||{})};saveState()}}
         // a teacher account made in the Firebase console (for example the main teacher) gets its profile at the first
         // sign-in; the rules allow it only for e-mail addresses on the teacher list
         else if(!String(u.email).endsWith('@'+(window.STUDENT_EMAIL_DOMAIN||'students.mathquest.local'))){
@@ -58,6 +60,19 @@ function flushSolved(){
   AUTH.db.collection('users').doc(AUTH.user.uid).update(upd).catch(()=>{   // try again later, nothing is lost
     const Q=AUTH.pending;Q.n+=P.n;for(const [k,v] of Object.entries(P.t))Q.t[k]=(Q.t[k]||0)+v;if(!AUTH.timer)AUTH.timer=setTimeout(flushSolved,30000)});
 }
+// a topic passed (or un-marked) on the topic map: m.<key> = the date, so the teacher sees it on the Students page
+function syncMastered(key,date){
+  if(!isStudent()||!AUTH.db||!AUTH.user)return;const k=String(key).replace(/-/g,'_'),F=firebase.firestore.FieldValue;
+  AUTH.profile.m=AUTH.profile.m||{};if(date)AUTH.profile.m[k]=date;else delete AUTH.profile.m[k];
+  AUTH.db.collection('users').doc(AUTH.user.uid).update({['m.'+k]:date||F.delete(),last:F.serverTimestamp()}).catch(()=>{});
+}
+// anyone signed in may change the name shown for them
+async function renameMe(){
+  const P=AUTH.profile;if(!P||!AUTH.db)return;const n=prompt('Your name',P.name);if(n==null)return;const name=n.trim().slice(0,40);
+  if(!name||name===P.name)return;
+  try{await AUTH.db.collection('users').doc(AUTH.user.uid).update({name,last:firebase.firestore.FieldValue.serverTimestamp()});P.name=name;authUI()}
+  catch(e){alert('Could not change the name: '+e.message)}
+}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSolved()});
 
 // ---------- header: who is signed in ----------
@@ -65,7 +80,8 @@ function authUI(){
   const h=$('header.top');if(!h)return;let w=$('#who');
   if(!w){w=document.createElement('span');w.id='who';h.insertBefore(w,$('#themeBtn')||null)}
   const P=AUTH.profile;
-  w.innerHTML=!AUTH.on||!P?'':`<span class="whoname">${P.role==='teacher'?'👩‍🏫':'🎓'} ${esc(P.name)}</span><small>${P.role==='teacher'?'Teacher':course(P.year).name+' · ✔ '+(P.solved||0)+' solved'}</small><button class="ghost" id="signout">Sign out</button>`;
+  w.innerHTML=!AUTH.on||!P?'':`<button class="whoname linkbtn" id="rename" title="Change your name">${P.role==='teacher'?'👩‍🏫':'🎓'} ${esc(P.name)}</button><small>${P.role==='teacher'?'Teacher':course(P.year).name+' · ✔ '+(P.solved||0)+' solved'}</small><button class="ghost" id="signout">Sign out</button>`;
+  const rn=$('#rename');if(rn)rn.onclick=renameMe;
   const so=$('#signout');if(so)so.onclick=async()=>{flushSolved();await firebase.auth().signOut();location.hash='#/'};
   const tm=$('header details.tools');if(tm)tm.hidden=AUTH.on&&!P;
   $$('header nav a[data-nav]').forEach(a=>{const c=a.dataset.nav;a.hidden=AUTH.on&&(!P||(COURSE_IDS.includes(c)&&!canSee(c)))});
@@ -130,20 +146,50 @@ async function studentsPage(){
   let list=[];
   try{const q=await AUTH.db.collection('users').where('role','==','student').get();list=q.docs.map(d=>({id:d.id,...d.data()}))}
   catch(e){app.innerHTML=`<h1>Students</h1><p class="fb no">Could not load the students: ${esc(e.message)}</p>`;return}
-  let year=localStorage.getItem('maths.syear')||'all',sort='solved';
+  if(location.hash!=='#/students')return;   // the teacher went elsewhere while it loaded
+  let year=localStorage.getItem('maths.syear')||'all',sort='solved',view=localStorage.getItem('maths.sview')==='grid'?'grid':'list';
   const label=k=>{const m=k.match(/^(y\d+)_(\d+)$/);if(m&&lessonN(m[1],+m[2]))return `${course(m[1]).name.replace('Year ','Y')} · ${lessonN(m[1],+m[2]).title}`;
     const x=k.replace(/_/g,'-'),d=COURSE_IDS.flatMap(examDefs).find(e=>e.id===x);return d?d.title:k};
   const when=t=>t&&t.toDate?t.toDate().toLocaleDateString(undefined,{day:'numeric',month:'short'}):'–';
+  const nm=s=>Object.keys(s.m||{}).length;
+  const sorted=rows=>rows.sort((a,b)=>sort==='name'?String(a.name).localeCompare(b.name):(b.solved||0)-(a.solved||0));
+  // the grid shows one year: one column per topic, then the tests
+  const gridCols=cid=>({mods:course(cid).modules,les:allLessons(cid).map(l=>({k:`${cid}_${l.n}`,head:l.sec,title:`${l.sec} ${l.title}`,color:course(cid).modules[l.week-1].color})),
+    ex:examDefs(cid).map(d=>({k:d.id.replace(/-/g,'_'),head:d.kind==='final'?'Final':'M'+d.weeks[0],title:d.title}))});
+  const heat=c=>!c?'':c<5?'h1':c<15?'h2':'h3';
+  const csv=(cid,rows)=>{const G=gridCols(cid),q=v=>`"${String(v).replace(/"/g,'""')}"`;
+    const lines=[['Name','Username','Solved','Mastered',...G.les.map(c=>c.title),...G.ex.map(c=>c.title)].map(q).join(',')];
+    rows.forEach(s=>lines.push([s.name,s.username||'',s.solved||0,nm(s),...G.les.map(c=>((s.t||{})[c.k]||0)+((s.m||{})[c.k]?' ✓':'')),...G.ex.map(c=>(s.t||{})[c.k]||0)].map(q).join(',')));
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));
+    a.download=`MathQuest_${course(cid).name.replace(/ /g,'')}_progress_${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+  const gridHTML=(cid,rows)=>{const G=gridCols(cid);
+    if(!rows.length)return `<p class="note">No ${course(cid).name} students yet.</p>`;
+    const foot=G.les.map(c=>{const pr=rows.filter(s=>(s.t||{})[c.k]).length,ms=rows.filter(s=>(s.m||{})[c.k]).length;
+      return `<td title="${esc(c.title)}: practised by ${pr}, mastered by ${ms} of ${rows.length}">${pr||''}${ms?`<i>✓${ms}</i>`:''}</td>`}).join('');
+    return `<div class="sgridwrap"><table class="sgrid"><thead>
+      <tr><th class="sn" rowspan="2">Student</th><th rowspan="2" title="Correct answers in total">Solved</th><th rowspan="2" title="Topics passed on the topic map">✓</th>${G.mods.map(m=>`<th colspan="${m.lessons.length}" class="smod" style="--mc:${m.color}" title="${esc(m.title)}">${esc(m.title)}</th>`).join('')}<th colspan="${G.ex.length}" class="smod">Tests</th></tr>
+      <tr>${G.les.map(c=>`<th class="sl" style="--mc:${c.color}" title="${esc(c.title)}">${c.head}</th>`).join('')}${G.ex.map(c=>`<th class="sl" title="${esc(c.title)}">${c.head}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(s=>`<tr><th class="sn" title="${esc(s.username||'')} · last active ${when(s.last)}">${esc(s.name)}</th><td class="num">${s.solved||0}</td><td class="num">${nm(s)}</td>
+        ${G.les.map(c=>{const v=(s.t||{})[c.k]||0,ms=(s.m||{})[c.k];return `<td class="${heat(v)}${ms?' ms':''}" title="${esc(s.name)} · ${esc(c.title)}: ${v} correct${ms?', mastered '+ms:''}">${v||''}${ms?'<i>✓</i>':''}</td>`}).join('')}
+        ${G.ex.map(c=>{const v=(s.t||{})[c.k]||0;return `<td class="${heat(v)}" title="${esc(s.name)} · ${esc(c.title)}: ${v} correct">${v||''}</td>`}).join('')}</tr>`).join('')}</tbody>
+      <tfoot><tr><th class="sn">Class</th><td class="num">${rows.reduce((a,s)=>a+(s.solved||0),0)}</td><td></td>${foot}${G.ex.map(()=>'<td></td>').join('')}</tr></tfoot></table></div>
+      <p class="note">Number = correct answers in that topic · <b>✓</b> = passed the topic check on the 🌳 Topic map · Class row: how many students practised the topic, ✓ how many mastered it. Hover a cell for details.</p>`};
   const draw=()=>{
-    const rows=list.filter(s=>year==='all'||s.year===year).sort((a,b)=>sort==='name'?String(a.name).localeCompare(b.name):(b.solved||0)-(a.solved||0));
-    app.innerHTML=`<h1>Students</h1><div class="row"><label>Year <select id="sy"><option value="all">All</option>${COURSE_IDS.map(c=>`<option value="${c}" ${year===c?'selected':''}>${course(c).name}</option>`).join('')}</select></label>
-      <label>Sort <select id="ss"><option value="solved">Most solved</option><option value="name" ${sort==='name'?'selected':''}>Name</option></select></label><span class="sp"></span><span class="note">${rows.length} students · ${rows.reduce((s,x)=>s+(x.solved||0),0)} problems solved</span></div>
-      <table class="stable"><thead><tr><th>Name</th><th>Username</th><th>Year</th><th>Solved</th><th>Last active</th><th></th></tr></thead><tbody>${rows.map(s=>`<tr data-id="${s.id}"><td><b>${esc(s.name)}</b></td><td>${esc(s.username||'')}</td>
-        <td><select data-year>${COURSE_IDS.map(c=>`<option value="${c}" ${s.year===c?'selected':''}>${course(c).name}</option>`).join('')}</select></td><td class="num">${s.solved||0}</td><td>${when(s.last)}</td>
+    const gy=view==='grid'?(year==='all'?COURSE_IDS[0]:year):year;
+    const rows=sorted(list.filter(s=>gy==='all'||s.year===gy));
+    app.innerHTML=`<h1>Students</h1>
+      <div class="tabs"><a href="#/students" data-v="list" class="${view==='list'?'on':''}">List</a><a href="#/students" data-v="grid" class="${view==='grid'?'on':''}">Progress grid</a></div>
+      <div class="row"><label>Year <select id="sy">${view==='grid'?'':'<option value="all">All</option>'}${COURSE_IDS.map(c=>`<option value="${c}" ${gy===c?'selected':''}>${course(c).name}</option>`).join('')}</select></label>
+      <label>Sort <select id="ss"><option value="solved">Most solved</option><option value="name" ${sort==='name'?'selected':''}>Name</option></select></label><span class="sp"></span>
+      <span class="note">${rows.length} students · ${rows.reduce((s,x)=>s+(x.solved||0),0)} problems solved</span>${view==='grid'&&rows.length?' <button class="ghost" id="scsv">⬇ CSV</button>':''}</div>
+      ${view==='grid'?gridHTML(gy,rows):`<table class="stable"><thead><tr><th>Name</th><th>Username</th><th>Year</th><th>Solved</th><th title="Topics passed on the topic map">Mastered</th><th>Last active</th><th></th></tr></thead><tbody>${rows.map(s=>`<tr data-id="${s.id}"><td><b>${esc(s.name)}</b></td><td>${esc(s.username||'')}</td>
+        <td><select data-year>${COURSE_IDS.map(c=>`<option value="${c}" ${s.year===c?'selected':''}>${course(c).name}</option>`).join('')}</select></td><td class="num">${s.solved||0}</td><td class="num">${nm(s)}</td><td>${when(s.last)}</td>
         <td><button class="linkbtn" data-more>Topics</button> · <button class="linkbtn" data-del>Remove</button></td></tr>
-        <tr class="smore" hidden><td colspan="6">${Object.entries(s.t||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="schip">${esc(label(k))} <b>${v}</b></span>`).join('')||'No problems solved yet.'}</td></tr>`).join('')}</tbody></table>
-      ${rows.length?'':'<p class="note">No students yet. Students register on the sign-in page with “New student”.</p>'}`;
+        <tr class="smore" hidden><td colspan="7">${Object.entries(s.t||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="schip${(s.m||{})[k]?' ms':''}">${esc(label(k))} <b>${v}</b>${(s.m||{})[k]?' ✓':''}</span>`).join('')||'No problems solved yet.'}</td></tr>`).join('')}</tbody></table>
+      ${rows.length?'':'<p class="note">No students yet. Students register on the sign-in page with “New student”.</p>'}`}`;
+    $$('.tabs a[data-v]').forEach(a=>a.onclick=e=>{e.preventDefault();view=a.dataset.v;localStorage.setItem('maths.sview',view);draw()});
     $('#sy').onchange=e=>{year=e.target.value;localStorage.setItem('maths.syear',year);draw()};$('#ss').onchange=e=>{sort=e.target.value;draw()};
+    const cb=$('#scsv');if(cb)cb.onclick=()=>csv(gy,rows);
     $$('.stable tr[data-id]').forEach(tr=>{const s=list.find(x=>x.id===tr.dataset.id);
       $('[data-more]',tr).onclick=()=>{tr.nextElementSibling.hidden=!tr.nextElementSibling.hidden};
       $('[data-year]',tr).onchange=async e=>{const y=e.target.value;try{await AUTH.db.collection('users').doc(s.id).update({year:y});s.year=y}catch(err){alert('Could not change the year: '+err.message);e.target.value=s.year}};

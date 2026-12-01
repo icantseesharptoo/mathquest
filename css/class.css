@@ -83,7 +83,7 @@
 .lrnbar .progress i{background:var(--ok)}
 
 /* accounts */
-#who{display:flex;align-items:center;gap:.5rem;font-size:.9rem}#who small{color:var(--mute)}#who:empty{display:none}.whoname{font-weight:700}
+#who{display:flex;align-items:center;gap:.5rem;font-size:.9rem}#who small{color:var(--mute)}#who:empty{display:none}.whoname{font-weight:700}#who .whoname{color:inherit;text-decoration:none}#who .whoname:hover{text-decoration:underline}
 .authbox{max-width:28rem;margin:2rem auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.2rem 1.4rem 1.5rem;box-shadow:var(--shadow)}
 .authbox h1{margin:.2rem 0 .8rem;text-align:center}.authtabs{display:flex;gap:.3rem;margin-bottom:1rem}.authtabs a{flex:1;text-align:center}
 .authform{display:flex;flex-direction:column;gap:.8rem}.authform label{display:flex;flex-direction:column;gap:.25rem;font-weight:600}
@@ -118,3 +118,18 @@ body.paperview{background:#e5e7eb}body.paperview header.top{display:none}body.pa
 .pnote{font-size:9.5pt;color:#444}
 @page{size:A4;margin:12mm 14mm 14mm;@bottom-center{content:"Page " counter(page) " of " counter(pages);font-size:9pt;color:#555;font-family:Arial,sans-serif}}
 @media print{body.paperview{background:#fff}.pbar{display:none}.paper{margin:0;box-shadow:none;width:auto;min-height:0;padding:0}}
+/* Students page: progress grid (one row per student, one column per topic) */
+.sgridwrap{overflow:auto;max-height:72vh;margin-top:.8rem;border:1px solid var(--line);border-radius:10px}
+.sgrid{border-collapse:separate;border-spacing:0;font-size:.82rem;font-variant-numeric:tabular-nums}
+.sgrid th,.sgrid td{padding:.25rem .35rem;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:center;white-space:nowrap;min-width:2.1rem}
+.sgrid thead th{position:sticky;top:0;background:var(--panel);z-index:2;color:var(--mute);font-weight:700}
+.sgrid thead tr+tr th{top:1.75rem}
+.sgrid .smod{border-top:4px solid var(--mc,var(--line));max-width:9rem;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.sgrid .sl{border-bottom:3px solid var(--mc,var(--line))}
+.sgrid .sn{position:sticky;left:0;background:var(--panel);z-index:1;text-align:left;min-width:9rem;max-width:14rem;overflow:hidden;text-overflow:ellipsis}
+.sgrid thead .sn{z-index:3}
+.sgrid td.num{font-weight:800;color:var(--ok)}
+.sgrid td.h1{background:color-mix(in srgb,var(--ok) 14%,transparent)}.sgrid td.h2{background:color-mix(in srgb,var(--ok) 32%,transparent)}.sgrid td.h3{background:color-mix(in srgb,var(--ok) 55%,transparent);font-weight:700}
+.sgrid td.ms{box-shadow:inset 0 0 0 2px var(--ok)}.sgrid td i{font-style:normal;color:var(--ok);font-weight:800;margin-left:.1rem}
+.sgrid tfoot td,.sgrid tfoot th{background:var(--chip);font-weight:700;position:sticky;bottom:0}
+.schip.ms{border-color:var(--ok)}

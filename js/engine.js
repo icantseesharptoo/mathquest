@@ -73,5 +73,6 @@ const setLearned=(cid,n,v)=>{const k=`${cid}-${n}`;if(v)ST.learned[k]=new Date()
 const learnedCount=cid=>allLessons(cid).filter(l=>isLearned(cid,l.n)).length;
 // topics checked on the topic map (a medium and a hard question both right): ST.mastered['y8-5'] = date
 const isMastered=k=>!!ST.mastered[k];
-const setMastered=(k,v)=>{if(v)ST.mastered[k]=new Date().toISOString().slice(0,10);else delete ST.mastered[k];saveState()};
+const setMastered=(k,v)=>{if(v)ST.mastered[k]=new Date().toISOString().slice(0,10);else delete ST.mastered[k];saveState();
+  if(typeof syncMastered==='function')syncMastered(k,ST.mastered[k]||null)};   // students: the teacher sees it too
 const rndSeed=()=>Math.floor(Math.random()*1e9);

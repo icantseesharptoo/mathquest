@@ -66,17 +66,20 @@ Interactive maths lessons for Year 8 and Year 10. Open `index.html` in Chrome or
 Accounts are **off** until you add a Firebase config; without one the site is open to everyone and progress stays in the browser, as before.
 
 - **Students** register with a **username**, their **name** and **Year 8 or Year 10** (plus a password). They see only their year: its course, exams and topic-map questions. Seating plans, exit ticket and battle are hidden for them.
-- **Teachers** register with an e-mail address that is on the teacher list. They see everything, the paper exams, and a **Students** page: every student with their year, number of correct answers, last activity and correct answers per topic. A teacher can move a student to the other year or remove them.
-- **What is sent to Firebase:** one small document per user: role, name, username and year (students), the total number of correctly solved problems, the number per topic or exam, and the time of the last update. Answers, questions, seating plans and drawings stay in the browser. Correct answers are added up and sent at most every 15 seconds, and when the page is closed.
+- **Teachers** register with an e-mail address that is on the teacher list. They see everything, the paper exams, and a **Students** page with two views:
+  - **List:** every student with their year, number of correct answers, topics mastered, last activity and correct answers per topic. A teacher can move a student to the other year or remove them.
+  - **Progress grid:** one year at a time, a row per student and a column per topic (grouped by module) and per test. Each cell shows the correct answers in that topic, shaded by how many, and a ✓ when the student passed that topic's check on the 🌳 Topic map. The *Class* row shows how many students practised and mastered each topic. *⬇ CSV* downloads the grid for a spreadsheet.
+- Anyone signed in can click their name at the top to change it.
+- **What is sent to Firebase:** one small document per user: role, name, username and year (students), the total number of correctly solved problems, the number per topic or exam, the topics passed on the topic map (with the date), and the time of the last update. Answers, questions, seating plans and drawings stay in the browser. Correct answers are added up and sent at most every 15 seconds, and when the page is closed.
 - Counted: practice questions answered correctly (first time only), correct answers in an online exam when it is submitted, and correct answers on the topic map.
 
 **Setting up (once):**
 1. In the [Firebase console](https://console.firebase.google.com) create a project, then add a **Web app**. Copy its config into `js/firebase-config.js` (`window.FIREBASE_CONFIG={apiKey:…, authDomain:…, projectId:…, appId:…}`).
 2. **Authentication → Sign-in method:** turn on **Email/Password**. Under *Settings → Authorized domains*, add the address where the site is hosted (for example `yourname.github.io`).
-3. **Firestore Database:** create it, then paste [`firestore.rules`](firestore.rules) into *Rules* and publish.
+3. **Firestore Database:** create it, then paste [`firestore.rules`](firestore.rules) into *Rules* and publish. Publish them again whenever `firestore.rules` changes.
 4. In Firestore, add the document **`config/teachers`** with a field **`emails`** (array) holding the teachers' e-mail addresses in lower case. Only these addresses can register as teachers.
 
-**Main teacher** (signs in with the username `teacher`, no e-mail needed):
+**A teacher without an e-mail address** (signs in with the username `teacher`):
 1. *Authentication → Users → Add user*: e-mail `teacher@teachers.mathquest.local`, and the password you chose.
 2. Add `teacher@teachers.mathquest.local` to the `emails` list in `config/teachers`.
 3. Sign in on the site with username **teacher** and that password. The teacher profile is made at the first sign-in.
