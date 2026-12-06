@@ -4,7 +4,7 @@
 const DAY=new Date();DAY.setHours(0,0,0,0);let FAKE=DAY.getTime()+7*3600e3;window.LT_CLOCK=()=>FAKE;const at=(h,m,s=0)=>{FAKE=DAY.getTime()+((h*60+m)*60+s)*1000;ltTick()};</script>
 <script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="data/graph.js"></script>
 <script src="data/shorts.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/engine.js"></script><script src="js/auth.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script>
-<script src="js/shorts.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/ui.js"></script>
+<script src="js/shorts.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/stix.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/ui.js"></script>
 <script>
 const out=[],bad=[];const log=s=>out.push(s),fail=s=>{bad.push(s);out.push('FAIL '+s)};
 const fill=c=>{const p=c.p;if(p.mc){c.el.querySelector(`input[value="${p.ans}"]`).checked=true}else{c.el.querySelector('input[type=text]').value=p.ansStr?p.ansStr.split(' ')[0].replace(/−/g,'-'):String(p.ans)}};
@@ -241,6 +241,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    log(`shorts: ${n0}, ${th} thumbnails, page padding ${pad}; next ${n1} (${id1}); back twice ${nl}; added ${na} (${ida}); removed ${nr}; hidden ${gone}; ids ok ${['https://youtube.com/shorts/-MzZ6OBQ69k?si=a','https://www.youtube.com/watch?v=hxKo8cFiyIo&t=3','x'].map(shortId).join(',')}`);
    if(n0!=='1 / 18'||th!==18||pad==='0px'||n1!=='2 / 18'||id1!=='Tzq4C2j58jI'||nl!=='18 / 18'||na!=='19 / 19'||ida!=='dQw4w9WgXcQ'||nr!=='1 / 18'||!gone||shortId('x')!==null)fail('shorts pane');
    localStorage.removeItem('maths.shorts.i');localStorage.removeItem('maths.shorts.extra')}
+  // stix story slide: a question from the topic on the board, its answer, a theme for every topic
+  {const th={},bad=[];for(const cid of COURSE_IDS)for(const l of allLessons(cid)){const t=stxTheme(cid,l);th[t]=(th[t]||0)+1;const p=stxProblem(l,5);if(!p)bad.push(`${cid}-${l.n}`)}
+   location.hash='#/y8/l/5';await wait(60);const dot=[...document.querySelectorAll('#dots .dot')].find(d=>d.title==='Stix story');dot.click();await wait(30);
+   const st=document.querySelector('.stx'),q=st&&st.querySelector('.stxq1').textContent,a=st&&st.querySelector('.stxans').textContent,figs=st?st.querySelectorAll('svg .stxh').length:0;
+   st.querySelector('[data-s=new]').click();await wait(20);const q2=document.querySelector('.stxq1').textContent;
+   log(`stix: themes ${JSON.stringify(th)}, topics without a board question ${bad.length}, with a picture ${COURSE_IDS.flatMap(c=>allLessons(c)).filter(l=>needsFig(stxProblem(l,5))).length}; slide "${q}" ${a}, ${figs} figures, new question changes it ${q!==q2}`);
+   if(bad.length||figs!==6||!q||!/\d/.test(a))fail('stix slide '+bad.join(','))}
   // whiteboard: draw, undo, text
   document.querySelector('#toolsMenu [data-tool=board]').click();await wait(50);
   const cv=document.querySelector('.wbcanvas'),r=cv.getBoundingClientRect(),ev=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{clientX:r.left+x,clientY:r.top+y,pointerId:1,bubbles:true,pointerType:'mouse'}));

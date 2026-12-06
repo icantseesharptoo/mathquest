@@ -25,21 +25,20 @@ const shapeOf=p=>stripTags(p.text+' '+(p.eq||'')).replace(/[−-]?\d+([.,/]\d+)?
 const xtKey=p=>stripTags(p.text+p.eq)+ansText(p)+(needsFig(p)?p.svg:'')+(p.mc?p.choices[p.ans]:'');
 function exitTicketSet(l,seed,n=20,mode='easy'){
   const r=mkR(seed),M=XT_MODES[mode]||XT_MODES.easy,hard=!M.k;let best=null;
-  const enough=()=>best&&best.ps.length>=n&&!needsFig(best.ps[0])&&!(hard&&best.ps[0].mc);
-  for(const skill of r.shuffle(l.skills)){
+    for(const skill of r.shuffle(l.skills)){
     for(const lv of M.lv){
       const groups={};
       for(let i=0;i<Math.max(160,n*8);i++){let p;try{p=makeProblem(skill,r,lv)}catch(e){break}if(p.mc&&p.choices.length<4)break;(groups[shapeOf(p)]=groups[shapeOf(p)]||[]).push(p)}
       for(const g of Object.values(groups)){
         const uniq=[...new Map(g.map(p=>[xtKey(p),p])).values()];
-        const len=sum(uniq.map(p=>stripTags(p.text+p.eq).length))/uniq.length,score=Math.min(uniq.length,n)/n*200-(needsFig(uniq[0])?60:0)-len/8-(hard&&uniq[0].mc?80:0);
+        // the hardest question type of the topic that still has enough versions for everyone
+        const len=sum(uniq.map(p=>stripTags(p.text+p.eq).length))/uniq.length,hd=sum(uniq.map(hardness))/uniq.length;
+        const score=Math.min(uniq.length,n)/n*200-(needsFig(uniq[0])?60:0)-len/8-(hard&&uniq[0].mc?80:0)+hd*12+lv*15;
         if(!best||score>best.score)best={score,ps:uniq,skill,lv};
       }
-      if(enough())break;
     }
-    if(enough())break;
   }
-  if(!best)return exitTicketSet({...l,skills:['intOps']},seed,n,mode);const ps=r.shuffle(best.ps).slice(0,n);// too few versions of that question: first other questions of the topic, then repeats
+  if(!best)return exitTicketSet({...l,skills:['intOps']},seed,n,mode);const ps=r.shuffle(best.ps).sort((a,b)=>hardness(b)-hardness(a)).slice(0,n);// too few versions of that question: first other questions of the topic, then repeats
   const used=new Set(ps.map(xtKey));
   for(const same of [true,false])for(let t=0;t<300&&ps.length<n;t++){let p;try{p=makeProblem(same?best.skill:pick(r,l.skills),r,same?best.lv:t%3)}catch(e){continue}const k=xtKey(p);if(used.has(k)||p.mc&&p.choices.length<4)continue;used.add(k);ps.push(p)}
   while(ps.length<n)ps.push(makeProblem(best.skill,r,best.lv));
@@ -69,7 +68,7 @@ function xtBody(p){
 function exitTicket(cid,l){
   let seed=rndSeed(),ps,answered={},N=0,who=[],mode=XT_MODES[localStorage.getItem('maths.xtmode')]?localStorage.getItem('maths.xtmode'):'easy',vals={},act=-1;
   const kids=classSeats(cid).filter(Boolean),away=new Set();const nKey='maths.nstud.'+cid;
-  const o=openOverlay('xt',`<div class="ovbar"><b>Exit ticket</b><span class="xtsub">${l.title} · <b class="xtlvl"></b> · find your ${kids.length?'name':'number'}</span><span class="sp"></span><span class="xtscore"></span>${timerHTML()}<button class="btn alt" data-x="count">Students</button><button class="btn alt" data-x="reveal">Show answers</button><button class="btn alt" data-x="new">New numbers</button><button class="btn" data-close>Close ✕</button></div><div class="xtcommon" hidden></div><div class="xtgrid"></div><div class="xtpad" hidden><div class="xtpv"></div><div class="xtpk">${PAD.map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div><div class="xtpa"><button data-k="x" class="alt">✕</button><button data-k="go" class="go">Check ✔</button></div></div><div class="xtask" hidden><form class="seatform xtn1"><h3>How many students?</h3><div class="xtcount"><button type="button" class="btn alt" data-d="-1" aria-label="One less">−</button><input type="number" name="n" min="1" max="40" step="1" required aria-label="Number of students"><button type="button" class="btn alt" data-d="1" aria-label="One more">+</button></div><div class="xtlv">${Object.entries(XT_MODES).map(([k,m])=>`<button type="button" data-lv="${k}" aria-pressed="false"><b>${m.name}</b><small>${m.sub}</small></button>`).join('')}</div>${kids.length?`<div class="xtkids">${kids.map((k,i)=>`<button type="button" data-kid="${i}" aria-pressed="true">${avHTML(k)}<span>${esc(k.name)}</span></button>`).join('')}</div><p class="note">Click a student who is absent.</p>`:''}<p class="note">The exit ticket gets one question for each student and 2 extra.</p><div class="row"><button class="btn">Start exit ticket</button><span class="sp"></span><button type="button" class="btn alt" data-k="no">Cancel</button></div></form></div>`);
+  const o=openOverlay('xt',`<div class="ovbar"><b>Exit ticket</b><span class="xtsub">${l.title} · <b class="xtlvl"></b> · find your ${kids.length?'name':'number'}</span><span class="sp"></span><span class="xtscore"></span>${timerHTML()}<button class="btn alt" data-x="count">Students</button><button class="btn alt" data-x="reveal">Show answers</button><button class="btn alt" data-x="new">New numbers</button><button class="btn" data-close>Close ✕</button></div><div class="xtcommon" hidden></div><div class="xtgrid"></div><div class="xtpad" hidden><div class="xtpv"></div><div class="xtpk">${PAD.map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div><div class="xtpa"><button data-k="x" class="alt">✕</button><button data-k="go" class="go">Check ✔</button></div></div><div class="xtask" hidden><form class="seatform xtn1"><h3>How many students?</h3><div class="xtcount"><button type="button" class="btn alt" data-d="-1" aria-label="One less">−</button><input type="number" name="n" min="1" max="40" step="1" required aria-label="Number of students"><button type="button" class="btn alt" data-d="1" aria-label="One more">+</button></div><div class="xtlv">${Object.entries(XT_MODES).map(([k,m])=>`<button type="button" data-lv="${k}" aria-pressed="false"><b>${m.name}</b><small>${m.sub}</small></button>`).join('')}</div>${kids.length?`<div class="xtkids">${kids.map((k,i)=>`<button type="button" data-kid="${i}" aria-pressed="true">${avHTML(k)}<span>${esc(k.name)}</span></button>`).join('')}</div><p class="note">Click a student who is absent.</p>`:''}<p class="note">The exit ticket gets one question for each student and 2 extra: the hardest question type of the topic at the chosen level, hardest versions first.</p><div class="row"><button class="btn">Start exit ticket</button><span class="sp"></span><button type="button" class="btn alt" data-k="no">Cancel</button></div></form></div>`);
   const grid=$('.xtgrid',o),score=()=>{const v=Object.values(answered);$('.xtscore',o).textContent=`Answered ${v.length} / ${N} · correct ${v.filter(Boolean).length}`};
   const lab=p=>p.label&&p.label!=='Answer ='?p.label:'';
   const answerHTML=p=>p.opts?`<div class="xto">${p.opts.list.map((t,j)=>`<button data-j="${j}"><b>${'ABCDEFGH'[j]}</b> ${t}</button>`).join('')}</div>`

@@ -13,10 +13,11 @@ Interactive maths lessons for Year 8 and Year 10. Open `index.html` in Chrome or
   5. Video (Year 8)
   6. Interactive demo
   7. Three worked examples (easy, medium, hard). Each step appears when you click, and the figure is drawn as you go. Steps are numbered 1), 2), 3).
-  8. Meme break: a maths meme from r/mathmemes or r/MathematicsMemes, through [Meme_Api](https://github.com/D3vd/Meme_Api). It needs the internet. NSFW and spoiler posts and rude titles are left out, but the text inside a picture cannot be checked. *Save* good memes before the lesson and tick *Saved only* to show just those. *Hide* never shows a meme again.
-  9. Random-problem wheel: one segment for each student in the class's seating plan (🪑), with their alias, and each student has their own problem. Spin to pick who answers; their avatar and name are shown with the problem. Without a class list the wheel has 8 numbered problems.
-  10. Check (three questions)
-  11. Practice
+  8. Stix story: a short stick-figure story in the style of [stix](https://github.com/bassimeledath/stix) (MIT). Stix walks in past a prop that fits the topic (pizza for number, a balance for algebra, a staircase for sequences, a ramp for angles and shapes, dice for data), finds a question from this topic on the board, thinks, gets an idea and jumps for joy when the answer appears. It takes 14 seconds: *Pause* while the class solves it first, *Replay*, or *New question*.
+  9. Meme break: a maths meme from r/mathmemes or r/MathematicsMemes, through [Meme_Api](https://github.com/D3vd/Meme_Api). It needs the internet. NSFW and spoiler posts and rude titles are left out, but the text inside a picture cannot be checked. *Save* good memes before the lesson and tick *Saved only* to show just those. *Hide* never shows a meme again.
+  10. Random-problem wheel: one segment for each student in the class's seating plan (🪑), with their alias, and each student has their own problem. Spin to pick who answers; their avatar and name are shown with the problem. Without a class list the wheel has 8 numbered problems.
+  11. Check (three questions)
+  12. Practice
 
   Press **Space** to show the next step, use **← →** to change slides, and press **F** for full screen. In full screen (the *Full screen* button, or the browser's own F11), the slide fills the whole screen.
 - **Interactive demos.** These cover:
@@ -47,7 +48,7 @@ Interactive maths lessons for Year 8 and Year 10. Open `index.html` in Chrome or
     - **Medium**: harder numbers and 6 options.
     - **Hard**: the hardest numbers, and the answer is typed. A student taps the dashed answer box in their block, and an on-screen keypad opens beside it (digits, minus, decimal point, fraction bar, delete, *Check ✔*). A keyboard works too. Each block can be checked once; a wrong answer is crossed out and the right one shown.
 
-    The screen then splits into one numbered block per student and 2 extra, with the same question and different numbers in each. If the year has a seating plan, each block shows the student's alias and avatar; click the students who are absent before starting. *Students* changes the number, and *Show answers* reveals all the answers. When the timer reaches 5 minutes, its banner has a button that opens it.
+    The screen then splits into one numbered block per student and 2 extra, with the same question and different numbers in each. At every level it picks the **hardest question type of the topic** that has enough versions for everyone, hardest versions first. If the year has a seating plan, each block shows the student's alias and avatar; click the students who are absent before starting. *Students* changes the number, and *Show answers* reveals all the answers. When the timer reaches 5 minutes, its banner has a button that opens it.
   - **🌳 Topic map** (Tools menu, or the card on the home page). All 96 topics of Year 8 and Year 10 as a tree. The starting topics are on the left; each topic sits to the right of the topics it builds on, and the last column shows 12 careers the maths leads to (machine learning, data analysis, accounting, engineering and others). Click a topic to see what it builds on and leads to, and to check it with one medium and one hard question (on-screen keypad included). Both right marks the topic as **mastered** (green, saved in this browser). A topic whose earlier topics are all mastered gets a blue *ready to learn* border. Click a career to see how many of its topics are mastered and which to learn next. Zoom with −, +, *Fit* or Ctrl + wheel; drag or scroll to move around. The links between topics and the careers are in `data/graph.js`.
   - **▶ Shorts** (Tools menu) shows or hides a pane on the right that plays the YouTube Shorts listed in `data/shorts.js`, one at a time: ◀ ▶ to step, 🔀 for a random one, or click a thumbnail. The page moves over to make room, and the pane stays open (or closed) next time. Teachers can paste a link into *+ Add*; that one is kept only in this browser, so add it to `data/shorts.js` to share it. From a file the shorts open on YouTube instead.
   - **🔢 Number facts** (Tools menu). Shows a random fact about a number, or type any whole number up to 1 000 000 to see its prime factors, factors, special types, binary and Roman numeral. The facts are in `js/numfacts.js` and need no internet. 🔑 adds facts from the [math.tools Numbers API](https://math.tools/api/numbers), a paid service, if you enter a token; it is kept only in the browser. The Mars background pictures come from [Bootprint Space](https://bootprint.space).
@@ -109,6 +110,7 @@ Year 8 topics embed videos from the playlist *Cambridge Lower Secondary Mathemat
 | `js/paper.js`, `exams/` | Printable paper exams and answer keys, and the ready-made PDFs. |
 | `js/tmap.js`, `data/graph.js` | Topic map: drawing the tree and the mastery check, and which topics build on which, plus the careers. |
 | `js/shorts.js`, `data/shorts.js` | The ▶ Shorts pane and its list of YouTube Shorts links. |
+| `js/stix.js` | The Stix story slide: stick figure (stix geometry, poses and faces), topic props and the animation. |
 | `js/board.js` | Whiteboard and its task mode. |
 | `js/memes.js`, `js/seats.js`, `js/numfacts.js`, `css/class.css` | Meme slide, seating plans and number facts. |
 | `css/scale.css` | Scaling of text, slides and buttons to the screen size. |

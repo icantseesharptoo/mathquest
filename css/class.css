@@ -151,3 +151,42 @@ body.shorts-on{padding-right:var(--shw)}
 #shorts>a.note{font-size:.85rem;text-align:center}
 @media(max-width:800px){body.shorts-on{padding-right:0}#shorts{width:min(92vw,340px)}}
 @media print{#shorts{display:none}body.shorts-on{padding-right:0}}
+/* Stix story slide (stick figure in the stix style; one 14-second run, Replay starts it again) */
+.stx{display:flex;flex-direction:column;gap:.6rem;height:100%}
+.stxscene{position:relative;width:100%;max-width:calc((100vh - 230px)*2.25);margin:0 auto;aspect-ratio:9/4;container-type:inline-size;border-radius:14px;overflow:hidden;border:1px solid var(--line);color:#2a2a2a;--d:14s}
+.stxscene svg{position:absolute;inset:0;width:100%;height:100%}
+.stxb{stroke:#2a2a2a;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none}.stxh{fill:none;stroke:#2a2a2a;stroke-width:2.4}
+.stxe{fill:#2a2a2a}.stxm{stroke:#2a2a2a;stroke-width:1.8;stroke-linecap:round;fill:none}.stxg{stroke:#d4d0c8;stroke-width:1.5;stroke-dasharray:6 4}
+.stxt{font:700 22px "Segoe UI",system-ui,sans-serif;fill:#2a2a2a;text-anchor:middle}
+.stxscene *{animation-duration:var(--d);animation-timing-function:ease-in-out;animation-fill-mode:both;animation-iteration-count:1}
+.stxscene.paused *{animation-play-state:paused}
+.stxp1{animation-name:stxP1}.stxp2{animation-name:stxP2}.stxp3{animation-name:stxP3}.stxp4{animation-name:stxP4}.stxp5{animation-name:stxP5}.stxp23{animation-name:stxP23}
+@keyframes stxP1{0%,21.9%{opacity:1}22%,100%{opacity:0}}
+@keyframes stxP2{0%,21.9%{opacity:0}22%,34.9%{opacity:1}35%,100%{opacity:0}}
+@keyframes stxP3{0%,34.9%{opacity:0}35%,67.9%{opacity:1}68%,100%{opacity:0}}
+@keyframes stxP4{0%,67.9%{opacity:0}68%,77.9%{opacity:1}78%,100%{opacity:0}}
+@keyframes stxP5{0%,77.9%{opacity:0}78%,100%{opacity:1}}
+@keyframes stxP23{0%,21.9%{opacity:0}22%,67.9%{opacity:1}68%,100%{opacity:0}}
+.stxscene g.stxwalk{animation-name:stxP1,stxWalk;animation-timing-function:ease-in-out,linear}
+@keyframes stxWalk{0%{transform:translateX(-300px)}22%,100%{transform:translateX(0)}}
+.stxscene .stxwa,.stxscene .stxwb,.stxscene .stxbob{animation-duration:.5s;animation-iteration-count:44;animation-timing-function:steps(1)}
+.stxwa{animation-name:stxFlipA}.stxwb{animation-name:stxFlipB}
+@keyframes stxFlipA{0%{opacity:1}50%{opacity:0}}@keyframes stxFlipB{0%{opacity:0}50%,100%{opacity:1}}
+.stxscene .stxbob{animation-name:stxBob;animation-duration:.25s;animation-timing-function:ease-in-out;animation-iteration-count:88}
+@keyframes stxBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.stxscene .stxq{animation-name:stxQ;animation-duration:1.6s;animation-iteration-count:9}
+@keyframes stxQ{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.stxscene .stxbulb{animation-name:stxBulb;animation-duration:.7s;animation-iteration-count:3;transform-box:fill-box;transform-origin:center}
+@keyframes stxBulb{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+.stxscene .stxjump{animation-name:stxJump}
+@keyframes stxJump{0%,79%{transform:translateY(0)}83%{transform:translateY(-60px)}87%{transform:translateY(0)}91%{transform:translateY(-38px)}95%,100%{transform:translateY(0)}}
+.stxboard{position:absolute;left:46%;top:7%;width:50%;height:68%;box-sizing:border-box;padding:2.2cqw 2.4cqw;border:2.5px solid #2a2a2a;border-radius:10px;background:#fff;font-size:clamp(13px,2.3cqw,34px);line-height:1.35;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:.5em}
+.stxboard .stxq1{animation-name:stxBoard}.stxboard .stxeq{font-weight:700;margin-top:.3em}.stxmc{margin:.3em 0 0;padding-left:1.4em;font-size:.85em}
+@keyframes stxBoard{0%,21%{opacity:0;transform:translateY(8px)}24%,100%{opacity:1;transform:none}}
+.stxans{animation-name:stxAns;color:#15803d;font-size:1.2em}
+@keyframes stxAns{0%,79%{opacity:0;transform:scale(.6)}84%,100%{opacity:1;transform:scale(1)}}
+.stxcap{position:absolute;left:3%;top:5%;width:40%;font-size:clamp(13px,2.1cqw,30px);font-weight:700;line-height:1.3}
+.stxcap span{position:absolute;left:0;top:0;right:0}
+.stxbar{max-width:calc((100vh - 230px)*2.25);width:100%;margin:0 auto}
+.stxboard:has(.stxfig){justify-content:flex-start}.stxboard:has(.stxfig) .stxq1{display:flex;flex-direction:column;flex:1 1 0;min-height:0;gap:.3em}
+.stxfig{flex:1 1 0;min-height:0;position:relative}.stxfig svg{position:absolute;inset:0;width:100%;height:100%}

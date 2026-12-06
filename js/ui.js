@@ -189,6 +189,7 @@ function slides(cid,l){
     ...(l.videos?[{name:'Video',mount:h=>{h.appendChild(videoBlock(cid,l))}}]:[]),
     ...(demo&&DEMOS[demo]?[{name:'Interactive demo',mount:h=>{const d=document.createElement('div');h.appendChild(d);mountDemo(d,DEMOS[demo]);h.stepNext=()=>d.demoNext?d.demoNext():false}}]:[]),
     ...ex.map((e,i)=>({name:`Example ${i+1}`,mount:h=>exampleSlide(h,cid,l,e)})),
+    {name:'Stix story',mount:h=>stixSlide(h,cid,l)},
     {name:'Meme break',mount:h=>memeSlide(h)},
     {name:'Random problem',mount:h=>wheelSlide(h,cid,l)},
     {name:'Check',mount:h=>{
