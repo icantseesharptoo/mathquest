@@ -133,3 +133,21 @@ body.paperview{background:#e5e7eb}body.paperview header.top{display:none}body.pa
 .sgrid td.ms{box-shadow:inset 0 0 0 2px var(--ok)}.sgrid td i{font-style:normal;color:var(--ok);font-weight:800;margin-left:.1rem}
 .sgrid tfoot td,.sgrid tfoot th{background:var(--chip);font-weight:700;position:sticky;bottom:0}
 .schip.ms{border-color:var(--ok)}
+/* ▶ Shorts pane on the right */
+:root{--shw:clamp(260px,24vw,380px)}
+body.shorts-on{padding-right:var(--shw)}
+#shorts{position:fixed;top:0;right:0;bottom:0;width:var(--shw);z-index:25;display:flex;flex-direction:column;gap:.5rem;padding:.6rem;box-sizing:border-box;background:var(--panel);border-left:1px solid var(--line);box-shadow:-4px 0 14px rgba(0,0,0,.08)}
+#shorts .shbar{display:flex;align-items:center;gap:.3rem}#shorts .shbar .sp{flex:1}#shorts .shn{color:var(--mute);font-size:.85rem;font-variant-numeric:tabular-nums}
+#shorts .shbar button{padding:.2rem .5rem;min-width:2rem}
+#shorts .shv{position:relative;width:100%;max-height:68vh;aspect-ratio:9/16;margin:0 auto;border-radius:12px;overflow:hidden;background:#000;flex:0 1 auto}
+#shorts .shv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#shorts .shoff img{width:100%;height:100%;object-fit:cover;opacity:.85}#shorts .shoff span{position:absolute;inset:0;display:grid;place-items:center;font-size:3rem;color:#fff;text-shadow:0 2px 8px #000}
+#shorts .shlist{flex:1 1 0;min-height:56px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));grid-auto-rows:52px;gap:.35rem;align-content:start}
+#shorts .shth{position:relative;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;height:48px}
+#shorts .shth img{width:100%;height:100%;object-fit:cover;display:block;opacity:.8}#shorts .shth.on{border-color:var(--brand)}#shorts .shth.on img{opacity:1}
+#shorts .shth span{position:absolute;left:3px;bottom:1px;color:#fff;font-size:.75rem;font-weight:700;text-shadow:0 1px 3px #000}
+#shorts .shth i{position:absolute;top:0;right:0;width:1.2rem;height:1.2rem;line-height:1.1rem;background:rgba(0,0,0,.7);color:#fff;font-style:normal;font-size:.9rem;text-align:center}
+#shorts .shadd{display:flex;gap:.3rem}#shorts .shadd input{flex:1;min-width:0}
+#shorts>a.note{font-size:.85rem;text-align:center}
+@media(max-width:800px){body.shorts-on{padding-right:0}#shorts{width:min(92vw,340px)}}
+@media print{#shorts{display:none}body.shorts-on{padding-right:0}}

@@ -89,6 +89,7 @@ function authUI(){
   if(AUTH.on&&P&&P.role==='teacher'&&!st){st=document.createElement('a');st.href='#/students';st.dataset.nav='students';st.textContent='Students';$('header nav').appendChild(st)}
   if(st&&!(AUTH.on&&P&&P.role==='teacher'))st.remove();
   if(typeof refreshTools==='function')refreshTools();
+  if(typeof shortsSync==='function')shortsSync();
 }
 
 // ---------- sign in and registration ----------
