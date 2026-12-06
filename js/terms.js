@@ -172,11 +172,11 @@ function termVis(v){
   if(v&&v[0]==='@'&&TVIS[v.slice(1)])return TVIS[v.slice(1)]();
   return `<div class="tvx">${String(v||'').replace(/\[([^\]]*)\]/g,'<mark>$1</mark>')}</div>`;
 }
-// Listening: the browser's own voices. Chrome and Edge drop a phrase spoken straight after cancel(), and pick no
-// voice when none matches lang exactly (Windows often has en-US but not en-GB), so a voice is chosen by language
-// and the phrase starts a moment later. With no voice for the language, or when speech does not start, the word is
-// played from Google Translate's speech service instead (only the word is sent).
-const canSay=()=>('speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined')||typeof Audio!=='undefined';
+// Listening: every key word has a recording in audio/en/<id>.mp3 and audio/ru/<id>.mp3, made once with Google's
+// text-to-speech (Google refuses these requests from a web page, so they cannot be made while the lesson runs).
+// If a recording does not play (a new word, or no files), the browser's own voice says it: a voice is chosen by
+// language (any English voice for English) and the phrase starts a moment after cancel(), which Chrome and Edge need.
+const canSay=()=>typeof Audio!=='undefined'||('speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined');
 let SAY={u:null,a:null,t:0,b:null};
 const sayVoices=()=>'speechSynthesis' in window?speechSynthesis.getVoices():[];
 if('speechSynthesis' in window){sayVoices();try{speechSynthesis.addEventListener('voiceschanged',sayVoices)}catch(e){}}
@@ -186,33 +186,37 @@ function sayVoice(lang){
   return vs.sort((a,b)=>score(b)-score(a))[0]||null;
 }
 function sayDone(){if(SAY.b)SAY.b.classList.remove('on');SAY.b=null;clearTimeout(SAY.t)}
-function sayOnline(text,lang){
-  if(typeof Audio==='undefined')return sayDone();
-  const a=new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang.split('-')[0]}&q=${encodeURIComponent(text)}`);
-  SAY.a=a;a.onended=a.onerror=()=>{if(SAY.a===a)sayDone()};a.play().catch(()=>{if(SAY.a===a)sayDone()});
-}
-function sayTerm(text,lang,btn){
-  text=String(text).replace(/\(.*?\)/g,'').trim();sayDone();if(SAY.a){SAY.a.pause();SAY.a=null}
+function sayStop(){sayDone();if(SAY.a){SAY.a.onerror=SAY.a.onended=null;SAY.a.pause();SAY.a=null}SAY.u=null;if('speechSynthesis' in window)speechSynthesis.cancel()}
+// the recording; if it is missing or will not play, the browser's voice
+function sayTerm(text,lang,btn,key){
+  text=String(text).replace(/\(.*?\)/g,'').trim();sayStop();
   if(btn){SAY.b=btn;btn.classList.add('on')}
-  if(!('speechSynthesis' in window))return sayOnline(text,lang);
-  const v=sayVoices().length?sayVoice(lang):undefined;   // the list can still be loading: then try with lang only
-  if(v===null)return sayOnline(text,lang);
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text);u.lang=v?v.lang:lang;if(v)try{u.voice=v}catch(e){}u.rate=.9;SAY.u=u;let started=false;
-  u.onstart=()=>{started=true};u.onend=()=>{if(SAY.u===u)sayDone()};
-  u.onerror=e=>{if(SAY.u!==u||e.error==='interrupted'||e.error==='canceled')return;SAY.u=null;sayOnline(text,lang)};
-  setTimeout(()=>{if(SAY.u!==u)return;if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u)},60);
-  // nothing after 2.5 s (a stuck speech engine): play it online
-  SAY.t=setTimeout(()=>{if(SAY.u===u&&!started&&!speechSynthesis.speaking){SAY.u=null;speechSynthesis.cancel();sayOnline(text,lang)}},2500);
+  if(key&&typeof Audio!=='undefined'){
+    const a=new Audio(`audio/${lang.split('-')[0]}/${key}.mp3`);SAY.a=a;let fell=false;
+    const fall=()=>{if(SAY.a!==a||fell)return;fell=true;SAY.a=null;sayVoiceSpeak(text,lang)};
+    a.onended=()=>{if(SAY.a===a){SAY.a=null;sayDone()}};a.onerror=fall;a.play().catch(e=>{if(e&&e.name!=='AbortError')fall()});
+    return;
+  }
+  sayVoiceSpeak(text,lang);
 }
-function sayBtns(h){$$('[data-say]',h).forEach(b=>b.onclick=e=>{e.stopPropagation();sayTerm(b.dataset.say,b.dataset.lang,b)})}
+function sayVoiceSpeak(text,lang){
+  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return sayDone();
+  const v=sayVoices().length?sayVoice(lang):undefined;   // the list can still be loading: then try with lang only
+  if(v===null)return sayDone();
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang=v?v.lang:lang;if(v)try{u.voice=v}catch(e){}u.rate=.9;SAY.u=u;
+  u.onend=u.onerror=()=>{if(SAY.u===u){SAY.u=null;sayDone()}};
+  setTimeout(()=>{if(SAY.u!==u)return;if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u)},60);
+  SAY.t=setTimeout(()=>{if(SAY.u===u)sayDone()},8000);
+}
+function sayBtns(h){$$('[data-say]',h).forEach(b=>b.onclick=e=>{e.stopPropagation();sayTerm(b.dataset.say,b.dataset.lang,b,b.dataset.k)})}
 
 function termsSlide(h,cid,l){
   const ts=termsFor(cid,l),say=canSay();
   h.innerHTML=`<div class="big">Key words <span class="tru">Ключевые слова</span></div>
     <table class="tterms"><thead><tr><th></th><th>English</th><th>Русский</th></tr></thead><tbody>${ts.map(([k,d],i)=>`<tr style="--tc:${TERM_COLORS[i%7]}"><td class="tn">${i+1}</td>
-      <td><b>${d[0]}</b>${say?` <button class="tsay" data-say="${esc(d[0])}" data-lang="en-GB" title="Listen">🔊</button>`:''}</td>
-      <td>${d[1]}${say?` <button class="tsay" data-say="${esc(d[1])}" data-lang="ru-RU" title="Слушать">🔊</button>`:''}</td></tr>`).join('')}</tbody></table>
+      <td><b>${d[0]}</b>${say?` <button class="tsay" data-k="${k}" data-say="${esc(d[0])}" data-lang="en-GB" title="Listen">🔊</button>`:''}</td>
+      <td>${d[1]}${say?` <button class="tsay" data-k="${k}" data-say="${esc(d[1])}" data-lang="ru-RU" title="Слушать">🔊</button>`:''}</td></tr>`).join('')}</tbody></table>
     <p class="note">Next slide: what each word means, with an example and a picture.</p>`;
   sayBtns(h);
 }
@@ -220,7 +224,7 @@ function termsExplain(h,cid,l){
   const ts=termsFor(cid,l);let shown=0;
   h.innerHTML=`<div class="row tbar"><div class="big">Word meanings <span class="tru">Значения слов</span></div><span class="sp"></span><button class="btn alt tall">Show all</button></div>
     <div class="kwcards n${Math.min(ts.length,6)}">${ts.map(([k,d],i)=>`<div class="kwcard" style="--tc:${TERM_COLORS[i%7]}" data-k="${k}"><div class="tvwrap">${termVis(d[4])}</div>
-      <div class="ttxt"><div class="tname">${d[0]} <button class="tsay" data-say="${esc(d[0])}" data-lang="en-GB" title="Listen">🔊</button> <span class="tru">${d[1]}</span> <button class="tsay" data-say="${esc(d[1])}" data-lang="ru-RU" title="Слушать">🔊</button></div><div class="tdef">${d[2]}</div><div class="tex"><b>Example:</b> ${d[3]}</div></div></div>`).join('')}</div>`;
+      <div class="ttxt"><div class="tname">${d[0]} <button class="tsay" data-k="${k}" data-say="${esc(d[0])}" data-lang="en-GB" title="Listen">🔊</button> <span class="tru">${d[1]}</span> <button class="tsay" data-k="${k}" data-say="${esc(d[1])}" data-lang="ru-RU" title="Слушать">🔊</button></div><div class="tdef">${d[2]}</div><div class="tex"><b>Example:</b> ${d[3]}</div></div></div>`).join('')}</div>`;
   const cards=$$('.kwcard',h);
   const upd=()=>cards.forEach((c,i)=>c.classList.toggle('dim',i>=shown&&shown<cards.length));
   // Space shows the words one at a time; they all start visible, so "Show all" is only needed after stepping

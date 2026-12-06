@@ -7,7 +7,7 @@ Interactive maths lessons for Year 8 and Year 10. Open `index.html` in Chrome or
 - **Mark as learned.** Each topic has a *Mark as learned* button: on the topic cards, next to the Slides and Practice tabs, and on the last slide. Learned topics turn green, and the course page shows how many topics are learned in total and in each module. This is saved in the browser (localStorage `maths.v2`, with the other progress); click again to undo.
 - **Slides for every topic**, in this order:
   1. Title. The title's letters fade away and come back. This happens rarely (one effect every few seconds), and now and then a letter hangs from its last nail, wobbles and falls. Under the title, Stix acts out a science story, one after another in random order (12 seconds each): Newton's apple, Archimedes in the bath, Galileo's tower, young Gauss adding 1 to 100, Pythagoras' squares and Eratosthenes measuring the Earth. ↻ shows another story; ✕ hides them (remembered), and *Stix ▸* brings them back.
-  2. Key words: the topic's words in English and Russian, with 🔊 buttons that read each word aloud. The browser's own voice for the language is used (any English voice for English, so a computer with only US English still speaks). If the computer has no voice for the language, or speech does not start, the word is played from Google Translate's speech service instead (only the word is sent). The *Word meanings* slide has 🔊 buttons too.
+  2. Key words: the topic's words in English and Russian, with 🔊 buttons that read each word aloud. Every word has a recording made with Google's text-to-speech (`audio/en`, `audio/ru`; 440 MP3 files, 6 MB), so it plays the same on every computer, also offline. A word without a recording is read by the browser's own voice for the language. The *Word meanings* slide has 🔊 buttons too. After adding words to `data/terms.js`, run `python tools/make_audio.py` to make their recordings.
   3. Word meanings: each word with a simple explanation, an example and a picture. Press Space to bring the words in one at a time.
   4. Why it matters: a fun fact, a real-life use and up to three fun or applied YouTube videos. Press Space to reveal each part.
   5. Video (Year 8)
@@ -116,6 +116,7 @@ Year 8 topics embed videos from the playlist *Cambridge Lower Secondary Mathemat
 | `css/scale.css` | Scaling of text, slides and buttons to the screen size. |
 | `js/pen.js` | Pen mode for drawing on the slides; drawings are saved in localStorage (`maths.pen.<course>.<topic>`). |
 | `data/terms.js`, `js/terms.js` | Key words for every topic (English, Russian, explanation, example) and the pictures for the *Word meanings* slide. |
+| `audio/en`, `audio/ru`, `tools/make_audio.py` | Recordings of the key words (one MP3 per word and language) and the script that makes them. |
 | `data/extras.js`, `tools/build_extras.py` | Fun facts, real-life uses and fun videos for each topic. `data/extras.js` is generated, so edit the Python file instead. |
 | `js/intro.js`, `js/ivideo.js`, `css/intro.css` | The animated title slide, the *Why it matters* slide and the interactive video player. |
 | `js/engine.js`, `js/ui.js` | Course model, exams, pages and slides. |
