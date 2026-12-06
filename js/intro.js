@@ -1,4 +1,4 @@
-/* Topic opening slides: an animated title, then "Why it matters" (fun fact, real-life use, fun videos). */
+/* Topic opening slides: an animated title (with a Stix science story under it), then "Why it matters" (fun fact, real-life use, fun videos). */
 const extrasFor=(cid,l)=>(window.EXTRAS||{})[`${cid}:${l.title}`]||(window.EXTRAS||{})[l.title]||null;
 const REDUCED=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -36,6 +36,7 @@ function titleSlide(h,cid,l,m,c){
   };
   timer=setTimeout(step,1500+Math.random()*2500);
   h.titleLetters=ls;
+  if(typeof sciStage==='function')h.sci=sciStage(box);   // Stix acts out a science story under the title (stix.js)
 }
 
 function whySlide(h,cid,l){

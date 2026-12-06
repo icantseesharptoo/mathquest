@@ -172,9 +172,40 @@ function termVis(v){
   if(v&&v[0]==='@'&&TVIS[v.slice(1)])return TVIS[v.slice(1)]();
   return `<div class="tvx">${String(v||'').replace(/\[([^\]]*)\]/g,'<mark>$1</mark>')}</div>`;
 }
-const canSay=()=>'speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined';
-function sayTerm(text,lang){if(!canSay())return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/\(.*?\)/g,''));u.lang=lang;u.rate=.9;speechSynthesis.speak(u)}
-function sayBtns(h){$$('[data-say]',h).forEach(b=>b.onclick=()=>sayTerm(b.dataset.say,b.dataset.lang))}
+// Listening: the browser's own voices. Chrome and Edge drop a phrase spoken straight after cancel(), and pick no
+// voice when none matches lang exactly (Windows often has en-US but not en-GB), so a voice is chosen by language
+// and the phrase starts a moment later. With no voice for the language, or when speech does not start, the word is
+// played from Google Translate's speech service instead (only the word is sent).
+const canSay=()=>('speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined')||typeof Audio!=='undefined';
+let SAY={u:null,a:null,t:0,b:null};
+const sayVoices=()=>'speechSynthesis' in window?speechSynthesis.getVoices():[];
+if('speechSynthesis' in window){sayVoices();try{speechSynthesis.addEventListener('voiceschanged',sayVoices)}catch(e){}}
+function sayVoice(lang){
+  const L=lang.toLowerCase(),base=L.split('-')[0],vs=sayVoices().filter(v=>v.lang.replace('_','-').toLowerCase().split('-')[0]===base);
+  const score=v=>(v.lang.replace('_','-').toLowerCase()===L?4:0)+(/natural|online|google/i.test(v.name)?2:0)+(v.localService?1:0);
+  return vs.sort((a,b)=>score(b)-score(a))[0]||null;
+}
+function sayDone(){if(SAY.b)SAY.b.classList.remove('on');SAY.b=null;clearTimeout(SAY.t)}
+function sayOnline(text,lang){
+  if(typeof Audio==='undefined')return sayDone();
+  const a=new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang.split('-')[0]}&q=${encodeURIComponent(text)}`);
+  SAY.a=a;a.onended=a.onerror=()=>{if(SAY.a===a)sayDone()};a.play().catch(()=>{if(SAY.a===a)sayDone()});
+}
+function sayTerm(text,lang,btn){
+  text=String(text).replace(/\(.*?\)/g,'').trim();sayDone();if(SAY.a){SAY.a.pause();SAY.a=null}
+  if(btn){SAY.b=btn;btn.classList.add('on')}
+  if(!('speechSynthesis' in window))return sayOnline(text,lang);
+  const v=sayVoices().length?sayVoice(lang):undefined;   // the list can still be loading: then try with lang only
+  if(v===null)return sayOnline(text,lang);
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang=v?v.lang:lang;if(v)try{u.voice=v}catch(e){}u.rate=.9;SAY.u=u;let started=false;
+  u.onstart=()=>{started=true};u.onend=()=>{if(SAY.u===u)sayDone()};
+  u.onerror=e=>{if(SAY.u!==u||e.error==='interrupted'||e.error==='canceled')return;SAY.u=null;sayOnline(text,lang)};
+  setTimeout(()=>{if(SAY.u!==u)return;if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u)},60);
+  // nothing after 2.5 s (a stuck speech engine): play it online
+  SAY.t=setTimeout(()=>{if(SAY.u===u&&!started&&!speechSynthesis.speaking){SAY.u=null;speechSynthesis.cancel();sayOnline(text,lang)}},2500);
+}
+function sayBtns(h){$$('[data-say]',h).forEach(b=>b.onclick=e=>{e.stopPropagation();sayTerm(b.dataset.say,b.dataset.lang,b)})}
 
 function termsSlide(h,cid,l){
   const ts=termsFor(cid,l),say=canSay();
@@ -189,10 +220,11 @@ function termsExplain(h,cid,l){
   const ts=termsFor(cid,l);let shown=0;
   h.innerHTML=`<div class="row tbar"><div class="big">Word meanings <span class="tru">Значения слов</span></div><span class="sp"></span><button class="btn alt tall">Show all</button></div>
     <div class="kwcards n${Math.min(ts.length,6)}">${ts.map(([k,d],i)=>`<div class="kwcard" style="--tc:${TERM_COLORS[i%7]}" data-k="${k}"><div class="tvwrap">${termVis(d[4])}</div>
-      <div class="ttxt"><div class="tname">${d[0]} <span class="tru">${d[1]}</span></div><div class="tdef">${d[2]}</div><div class="tex"><b>Example:</b> ${d[3]}</div></div></div>`).join('')}</div>`;
+      <div class="ttxt"><div class="tname">${d[0]} <button class="tsay" data-say="${esc(d[0])}" data-lang="en-GB" title="Listen">🔊</button> <span class="tru">${d[1]}</span> <button class="tsay" data-say="${esc(d[1])}" data-lang="ru-RU" title="Слушать">🔊</button></div><div class="tdef">${d[2]}</div><div class="tex"><b>Example:</b> ${d[3]}</div></div></div>`).join('')}</div>`;
   const cards=$$('.kwcard',h);
   const upd=()=>cards.forEach((c,i)=>c.classList.toggle('dim',i>=shown&&shown<cards.length));
   // Space shows the words one at a time; they all start visible, so "Show all" is only needed after stepping
   h.stepNext=()=>{if(shown>=cards.length)return false;if(shown===0)shown=1;else shown++;upd();cards[shown-1].scrollIntoView({block:'nearest',behavior:'smooth'});return true};
   $('.tall',h).onclick=()=>{shown=cards.length;upd()};
+  sayBtns(h);
 }

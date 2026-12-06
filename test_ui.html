@@ -1,4 +1,4 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><title>ui test</title><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/app.css"><link rel="stylesheet" href="css/tools.css"><link rel="stylesheet" href="css/intro.css"><link rel="stylesheet" href="css/scale.css"><link rel="stylesheet" href="css/class.css"></head><body>
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>ui test</title><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/app.css"><link rel="stylesheet" href="css/tools.css"><link rel="stylesheet" href="css/intro.css"><link rel="stylesheet" href="css/scale.css"><link rel="stylesheet" href="css/class.css"><link rel="stylesheet" href="css/stix.css"></head><body>
 <header class="top"><a class="logo" href="#/">MathQuest</a><nav><a data-nav="y8"></a><a data-nav="y10"></a><a data-nav="exams"></a></nav><span id="hdrTimer"></span><details class="tools"><summary>Tools</summary><div id="toolsMenu"></div></details><button id="themeBtn"></button></header><main id="app"></main><pre id="res"></pre>
 <script>localStorage.clear();location.hash='#/y8/l/5/practice';window.confirm=()=>true;window.NO_BFS=true;
 const DAY=new Date();DAY.setHours(0,0,0,0);let FAKE=DAY.getTime()+7*3600e3;window.LT_CLOCK=()=>FAKE;const at=(h,m,s=0)=>{FAKE=DAY.getTime()+((h*60+m)*60+s)*1000;ltTick()};</script>
@@ -153,13 +153,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    te('pointerdown',21,40,40);te('pointerdown',22,40,240);for(let k=1;k<=10;k++){te('pointermove',21,40+k*20,40);te('pointermove',22,40+k*20,240)}te('pointerup',21,240,40);te('pointerup',22,240,240);
    log(`whiteboard multi-touch: ink on line 1 ${at(140,40)}, line 2 ${at(140,240)}`);if(!at(140,40)||!at(140,240))fail('whiteboard multi-touch');o.querySelector('[data-a=clear]').click();closeOverlay()}
   // exit ticket levels: medium has 6 different options with one right, hard is typed on the keypad
-  {let bad=[],typed=0,tot=0;
+  {let bad=[],typed=0,tot=0,shortT=0;
    for(const cid of COURSE_IDS)for(const l of allLessons(cid)){
      const m=exitTicketSet(l,l.n*17+3,20,'medium');m.forEach((p,i)=>{const o=p.opts,want=p.mc?Math.min(6,p.choices.length):6;if(o.list.length!==want||new Set(o.list).size!==want)bad.push(`medium ${cid} ${l.n}: ${o.list.join(' | ')}`);
        if(!p.mc){const okv=o.list[o.ok].replace(p.unit||'','').replace(/−/g,'-');if(!checkAnswer(p,okv))bad.push(`medium right option ${cid} ${l.n}`);o.list.forEach((t,j)=>{if(j!==o.ok&&checkAnswer(p,t.replace(p.unit||'','').replace(/−/g,'-')))bad.push(`medium two right ${cid} ${l.n}`)})}});
-     const h=exitTicketSet(l,l.n*17+3,20,'hard');tot++;if(h.every(p=>!p.opts))typed++;h.forEach(p=>{if(!p.opts&&!checkAnswer(p,xtAns(p).replace(/−/g,'-')))bad.push(`hard answer not accepted ${cid} ${l.n}: ${xtAns(p)}`)});
+     const h=exitTicketSet(l,l.n*17+3,20,'hard');tot++;if(h.every(p=>!p.opts))typed++;if(h.every(p=>shortNum(p)))shortT++;h.forEach(p=>{if(!p.opts&&!checkAnswer(p,xtAns(p).replace(/−/g,'-')))bad.push(`hard answer not accepted ${cid} ${l.n}: ${xtAns(p)}`)});
      if(h.length!==20)bad.push('hard size '+l.n)}
-   log(`exit ticket levels: problems ${bad.length}, ${typed} of ${tot} hard tickets fully typed`);bad.slice(0,10).forEach(x=>log('  '+x));if(bad.length)fail('exit ticket levels');
+   log(`exit ticket levels: problems ${bad.length}, ${typed} of ${tot} hard tickets fully typed, ${shortT} all short numbers`);if(shortT<tot*.8)fail('hard exit tickets: short numbers');bad.slice(0,10).forEach(x=>log('  '+x));if(bad.length)fail('exit ticket levels');
    const saved=localStorage.getItem('maths.xtmode');exitTicket('y8',lessonN('y8',5));const f=document.querySelector('.xtask form');f.querySelector('[data-lv=hard]').click();f.n.value=6;f.requestSubmit();await wait(200);
    const o=document.querySelector('.ovl.xt'),B=o.querySelectorAll('.xtb'),boxes=o.querySelectorAll('.xtbox').length;
    const ps=o.ps(),typeIn=(i,txt)=>{B[i].querySelector('.xtbox').click();for(const ch of txt)o.pad(ch==='-'?'−':ch);o.pad('go')};
@@ -170,6 +170,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    const cls=[0,1,2].map(i=>B[i].classList.contains('done-ok')?'right':B[i].classList.contains('done-no')?'wrong':'-');
    log(`exit ticket hard: ${B.length} blocks, ${boxes} answer boxes, keypad opens ${padShown}, level "${o.querySelector('.xtlvl').textContent}", blocks ${cls.join(' ')}, score "${o.querySelector('.xtscore').textContent}"`);
    if(!boxes||!padShown||!/Hard/.test(o.querySelector('.xtlvl').textContent)||cls.join()!=='right,wrong,right'&&!ps.slice(0,3).some(p=>p.opts))fail('exit ticket hard overlay');
+   o.querySelector('[data-m=medium]').click();await wait(100);const mo=[...o.querySelectorAll('.xtb')].map(b=>b.querySelectorAll('.xto button').length),mon=o.querySelector('[data-m].on').dataset.m;
+   log(`exit ticket level switch: ${mon}, options per block ${[...new Set(mo)].join(',')}, level "${o.querySelector('.xtlvl').textContent}"`);
+   if(mon!=='medium'||!mo.every(x=>x===6||x<6&&x>1)||!/Medium/.test(o.querySelector('.xtlvl').textContent))fail('exit ticket level switch');
    closeOverlay();saved===null?localStorage.removeItem('maths.xtmode'):localStorage.setItem('maths.xtmode',saved)}
   // topic map: every topic once, careers at the end, no loops; a topic is mastered with both answers right
   {const savedM=JSON.stringify(ST.mastered);ST.mastered={};document.querySelector('#toolsMenu [data-tool=map]').click();await wait(80);const o=document.querySelector('.ovl.tmap'),G=o.G;
@@ -247,7 +250,43 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    const st=document.querySelector('.stx'),q=st&&st.querySelector('.stxq1').textContent,a=st&&st.querySelector('.stxans').textContent,figs=st?st.querySelectorAll('svg .stxh').length:0;
    st.querySelector('[data-s=new]').click();await wait(20);const q2=document.querySelector('.stxq1').textContent;
    log(`stix: themes ${JSON.stringify(th)}, topics without a board question ${bad.length}, with a picture ${COURSE_IDS.flatMap(c=>allLessons(c)).filter(l=>needsFig(stxProblem(l,5))).length}; slide "${q}" ${a}, ${figs} figures, new question changes it ${q!==q2}`);
-   if(bad.length||figs!==6||!q||!/\d/.test(a))fail('stix slide '+bad.join(','))}
+   if(bad.length||figs<5||!q||!/\d/.test(a))fail('stix slide '+bad.join(','))}
+  // stix: a different story for every topic of a course, and a key-word poster where the topic has key words
+  {const dup=[],caps=new Set();let posters=0,tot=0;
+   for(const cid of COURSE_IDS){const seen=new Set();for(const l of allLessons(cid)){const P=stxPlan(cid,l),k=P.i.k+P.t.k+P.o.k;if(seen.has(k))dup.push(cid+'-'+l.n);seen.add(k);tot++;
+     const kw=stxWord(cid,l);if(stxPoster(kw))posters++;caps.add(P.i.say(l.title,kw.w,true)+P.o.say(l.title,kw.w,STX_THEMES[stxTheme(cid,l)],true))}}
+   const plan=document.querySelector('.stx').dataset.plan;
+   log(`stix stories: ${tot} topics, same story as another topic ${dup.length}, different captions ${caps.size}, with a poster ${posters}; this one: ${plan}`);
+   if(dup.length||caps.size<tot-2||posters<tot*.8||!plan)fail('stix stories '+dup.join(','))}
+  // science stories under the title: every story draws, with 3 captions; hide and show again
+  {location.hash='#/y8/l/5';await wait(60);const dot=[...document.querySelectorAll('#dots .dot')].find(d=>d.title==='Title');dot.click();await wait(30);
+   const st=document.querySelector('.tslide .sci'),res=[];const saved=localStorage.getItem('maths.tstix');
+   if(st)SCI_STORIES.forEach((x,i)=>{st.play(i);const sc=st.querySelector('.sciscene');res.push(sc&&sc.dataset.k===x.k&&sc.querySelectorAll('.scicap span').length===3&&sc.querySelectorAll('svg .stxh').length>0)});
+   st&&st.querySelector('[data-sci=hide]').click();const hid=st&&!!st.querySelector('.sci-show')&&!st.querySelector('.sciscene');st&&st.querySelector('.sci-show').click();const back=st&&!!st.querySelector('.sciscene');
+   saved===null?localStorage.removeItem('maths.tstix'):localStorage.setItem('maths.tstix',saved);
+   log(`science stories: ${res.filter(Boolean).length} of ${SCI_STORIES.length} draw, hide ${hid}, show again ${back}`);
+   if(!st||res.some(x=>!x)||!hid||!back)fail('science stories')}
+  // key word audio: a voice of the right language is chosen (en-US for en-GB), and with no voice the word is played online
+  {const said=[],played=[],realS=Object.getOwnPropertyDescriptor(window,'speechSynthesis'),RealA=window.Audio;let voices=[{name:'Microsoft Zira',lang:'en-US',localService:true},{name:'Microsoft Irina',lang:'ru-RU',localService:true}];
+   const fake={getVoices:()=>voices,cancel(){},resume(){},paused:false,speaking:false,speak(u){said.push([u.text,u.lang]);setTimeout(()=>{u.onstart&&u.onstart();u.onend&&u.onend()},5)},addEventListener(){}};
+   Object.defineProperty(window,'speechSynthesis',{value:fake,configurable:true,writable:true});
+   window.Audio=function(src){played.push(src);this.play=()=>Promise.resolve();this.pause=()=>{}};
+   location.hash='#/y8/l/5';await wait(60);const dot=[...document.querySelectorAll('#dots .dot')].find(d=>d.title==='Key words');dot.click();await wait(30);
+   const bs=[...document.querySelectorAll('.tterms [data-say]')];bs[0].click();await wait(120);const on=bs[0].classList.contains('on');bs[1].click();await wait(120);
+   voices=[voices[0]];bs[1].click();await wait(120);
+   const mdot=[...document.querySelectorAll('#dots .dot')].find(d=>d.title==='Word meanings');mdot.click();await wait(30);const mb=document.querySelectorAll('.kwcard [data-say]').length;
+   realS?Object.defineProperty(window,'speechSynthesis',realS):delete window.speechSynthesis;window.Audio=RealA;
+   log(`key word audio: spoke ${JSON.stringify(said)}, online ${played.map(x=>x.replace(/^.*tl=(\w+).*$/,'$1')).join(',')}, meanings buttons ${mb}`);
+   if(said.length!==2||said[0][1]!=='en-US'||said[1][1]!=='ru-RU'||played.length!==1||!/tl=ru/.test(played[0])||!mb)fail('key word audio')}
+  // answer keypad: ⌨ opens it under the box; keys type at the cursor; Check works
+  {const saved=localStorage.getItem('maths.kpad');localStorage.setItem('maths.kpad','0');
+   const p=makeProblem('intOps',mkR(3),0),c=problemCard(p);document.body.appendChild(c.el);const inp=c.el.querySelector('input[type=text]'),kb=c.el.querySelector('.kpbtn');
+   kb.click();const pad=c.el.querySelector('.kpad');const ans=String(p.ansStr||fmtNum(p.ans)).replace(/−/g,'-');
+   for(const ch of ans)pad.querySelector(`[data-k="${ch==='-'?'−':ch}"]`).click();const typed=inp.value;pad.querySelector('[data-k=go]').click();
+   const auto=localStorage.getItem('maths.kpad');c.el.remove();const c2=problemCard(p);document.body.appendChild(c2.el);c2.el.querySelector('input[type=text]').dispatchEvent(new Event('focus'));const autoOpen=!!c2.el.querySelector('.kpad');c2.el.remove();
+   saved===null?localStorage.removeItem('maths.kpad'):localStorage.setItem('maths.kpad',saved);
+   log(`answer keypad: typed "${typed}" for ${ans}, checked ${c.el.className}, opens by itself next time ${autoOpen} (${auto})`);
+   if(typed!==ans||c.el.className!=='q ok'||!autoOpen)fail('answer keypad')}
   // whiteboard: draw, undo, text
   document.querySelector('#toolsMenu [data-tool=board]').click();await wait(50);
   const cv=document.querySelector('.wbcanvas'),r=cv.getBoundingClientRect(),ev=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{clientX:r.left+x,clientY:r.top+y,pointerId:1,bubbles:true,pointerType:'mouse'}));

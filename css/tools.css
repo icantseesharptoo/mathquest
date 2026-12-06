@@ -140,3 +140,6 @@ header .tools hr,.dtools hr{border:0;border-top:1px solid var(--line);margin:.3r
 .tmpad button:active{background:var(--chip)}
 .tmact{gap:.4rem;flex-wrap:wrap}.tmwin{font-size:1.3rem;font-weight:800;color:var(--ok);margin-top:.5rem}.tmno{margin-top:.5rem;color:var(--bad);font-weight:600}
 @media(max-width:800px){.tmbody{flex-direction:column}.tmside{width:auto;max-height:55vh;border-left:0;border-top:1px solid var(--line)}}
+/* exit ticket level switch in the bar */
+.xtmodes{display:inline-flex;gap:0}.xtmodes .btn{border-radius:0;padding:.35rem .7rem}.xtmodes .btn:first-child{border-radius:8px 0 0 8px}.xtmodes .btn:last-child{border-radius:0 8px 8px 0}
+.xtmodes .btn.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}

@@ -57,7 +57,7 @@
 .tterms td{padding:.45rem .8rem;border-bottom:1px solid var(--line)}.tterms tr td:first-child{width:2.2rem}
 .tterms .tn{font-weight:900;color:#fff;text-align:center}.tterms .tn{background:var(--tc);border-radius:8px}
 .tterms b{color:var(--tc)}
-.tsay{border:0;background:none;cursor:pointer;font-size:.85em;padding:0 .2rem;opacity:.7}.tsay:hover{opacity:1}
+.tsay{border:0;background:none;cursor:pointer;font-size:.85em;padding:0 .2rem;opacity:.7;border-radius:6px}.tsay:hover{opacity:1}.tsay.on{opacity:1;animation:tsayOn .6s ease-in-out infinite}@keyframes tsayOn{50%{transform:scale(1.25)}}.tname .tsay{font-size:.7em}
 .tbar{align-items:center;margin-bottom:.4rem}
 .kwcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
 .kwcard{display:flex;align-items:center;gap:.7rem;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--tc);border-radius:12px;padding:.55rem .7rem;transition:opacity .3s,filter .3s}
@@ -155,9 +155,9 @@ body.shorts-on{padding-right:var(--shw)}
 .stx{display:flex;flex-direction:column;gap:.6rem;height:100%}
 .stxscene{position:relative;width:100%;max-width:calc((100vh - 230px)*2.25);margin:0 auto;aspect-ratio:9/4;container-type:inline-size;border-radius:14px;overflow:hidden;border:1px solid var(--line);color:#2a2a2a;--d:14s}
 .stxscene svg{position:absolute;inset:0;width:100%;height:100%}
-.stxb{stroke:#2a2a2a;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none}.stxh{fill:none;stroke:#2a2a2a;stroke-width:2.4}
+.stxb{stroke-linecap:round;stroke-linejoin:round}.stxb:not([stroke]){stroke:#2a2a2a}.stxb:not([stroke-width]){stroke-width:2.4}.stxb:not([fill]){fill:none}.stxh{fill:none;stroke:#2a2a2a;stroke-width:2.4}
 .stxe{fill:#2a2a2a}.stxm{stroke:#2a2a2a;stroke-width:1.8;stroke-linecap:round;fill:none}.stxg{stroke:#d4d0c8;stroke-width:1.5;stroke-dasharray:6 4}
-.stxt{font:700 22px "Segoe UI",system-ui,sans-serif;fill:#2a2a2a;text-anchor:middle}
+.stxt{font:700 22px "Segoe UI",system-ui,sans-serif;text-anchor:middle}.stxt:not([fill]){fill:#2a2a2a}
 .stxscene *{animation-duration:var(--d);animation-timing-function:ease-in-out;animation-fill-mode:both;animation-iteration-count:1}
 .stxscene.paused *{animation-play-state:paused}
 .stxp1{animation-name:stxP1}.stxp2{animation-name:stxP2}.stxp3{animation-name:stxP3}.stxp4{animation-name:stxP4}.stxp5{animation-name:stxP5}.stxp23{animation-name:stxP23}
@@ -167,8 +167,6 @@ body.shorts-on{padding-right:var(--shw)}
 @keyframes stxP4{0%,67.9%{opacity:0}68%,77.9%{opacity:1}78%,100%{opacity:0}}
 @keyframes stxP5{0%,77.9%{opacity:0}78%,100%{opacity:1}}
 @keyframes stxP23{0%,21.9%{opacity:0}22%,67.9%{opacity:1}68%,100%{opacity:0}}
-.stxscene g.stxwalk{animation-name:stxP1,stxWalk;animation-timing-function:ease-in-out,linear}
-@keyframes stxWalk{0%{transform:translateX(-300px)}22%,100%{transform:translateX(0)}}
 .stxscene .stxwa,.stxscene .stxwb,.stxscene .stxbob{animation-duration:.5s;animation-iteration-count:44;animation-timing-function:steps(1)}
 .stxwa{animation-name:stxFlipA}.stxwb{animation-name:stxFlipB}
 @keyframes stxFlipA{0%{opacity:1}50%{opacity:0}}@keyframes stxFlipB{0%{opacity:0}50%,100%{opacity:1}}
@@ -190,3 +188,10 @@ body.shorts-on{padding-right:var(--shw)}
 .stxbar{max-width:calc((100vh - 230px)*2.25);width:100%;margin:0 auto}
 .stxboard:has(.stxfig){justify-content:flex-start}.stxboard:has(.stxfig) .stxq1{display:flex;flex-direction:column;flex:1 1 0;min-height:0;gap:.3em}
 .stxfig{flex:1 1 0;min-height:0;position:relative}.stxfig svg{position:absolute;inset:0;width:100%;height:100%}
+/* on-screen keypad under a typed answer (ui.js attachPad) */
+.kpbtn{border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:8px;padding:.25rem .5rem;cursor:pointer;font-size:1.05rem;line-height:1}.kpbtn.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.kpad{display:grid;grid-template-columns:repeat(3,3.2rem);gap:.35rem;margin:.2rem 0 .7rem;width:max-content}
+.kpad button{height:2.8rem;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit;font-size:1.25rem;font-weight:700;cursor:pointer;touch-action:manipulation}
+.kpad button:active{transform:scale(.95)}.kpad .go{grid-column:1/-1;background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-size:1rem}
+.q.ok .kpad,.q.ok .kpbtn{display:none}
+@media print{.kpbtn,.kpad{display:none}}

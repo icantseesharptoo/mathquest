@@ -19,9 +19,11 @@ const qBody=p=>`<div class="qt">${p.text||''}</div>${p.eq?`<div class="eq">${p.e
 
 // ===================== exit ticket =====================
 // one question type, one version per student (and 2 extra) with different numbers.
-// Easy: 4 options; medium: harder numbers and 6 options; hard: hardest numbers, typed on an on-screen keypad.
-const XT_MODES={easy:{name:'Easy',sub:'4 options',k:4,lv:[0,1]},medium:{name:'Medium',sub:'6 options',k:6,lv:[1,0]},hard:{name:'Hard',sub:'type the answer',k:0,lv:[2,1]}};
+// Easy: 4 options; medium: harder numbers and 6 options; hard: hardest numbers, a short number typed on a keypad.
+const XT_MODES={easy:{name:'Easy',sub:'4 options',k:4,lv:[0,1]},medium:{name:'Medium',sub:'6 options',k:6,lv:[1,0]},hard:{name:'Hard',sub:'type a short number',k:0,lv:[2,1]}};
 const shapeOf=p=>stripTags(p.text+' '+(p.eq||'')).replace(/[−-]?\d+([.,/]\d+)?/g,'#').replace(/\s+/g,' ').trim()+(p.mc?'|mc':'');
+// a short number to type: at most 5 digits, or a small fraction
+const shortNum=p=>{if(p.mc)return false;const a=xtAns(p).replace(/\s/g,'');return /^−?(\d+(\.\d+)?|\d{1,3}\/\d{1,3})$/.test(a)&&a.replace(/\D/g,'').length<=5};
 const xtKey=p=>stripTags(p.text+p.eq)+ansText(p)+(needsFig(p)?p.svg:'')+(p.mc?p.choices[p.ans]:'');
 function exitTicketSet(l,seed,n=20,mode='easy'){
   const r=mkR(seed),M=XT_MODES[mode]||XT_MODES.easy,hard=!M.k;let best=null;
@@ -33,14 +35,15 @@ function exitTicketSet(l,seed,n=20,mode='easy'){
         const uniq=[...new Map(g.map(p=>[xtKey(p),p])).values()];
         // the hardest question type of the topic that still has enough versions for everyone
         const len=sum(uniq.map(p=>stripTags(p.text+p.eq).length))/uniq.length,hd=sum(uniq.map(hardness))/uniq.length;
-        const score=Math.min(uniq.length,n)/n*200-(needsFig(uniq[0])?60:0)-len/8-(hard&&uniq[0].mc?80:0)+hd*12+lv*15;
+        const short=uniq.filter(shortNum).length/uniq.length;
+        const score=Math.min(uniq.length,n)/n*200-(needsFig(uniq[0])?60:0)-len/8-(hard&&uniq[0].mc?80:0)-(hard?(1-short)*150:0)+hd*12+lv*15;
         if(!best||score>best.score)best={score,ps:uniq,skill,lv};
       }
     }
   }
-  if(!best)return exitTicketSet({...l,skills:['intOps']},seed,n,mode);const ps=r.shuffle(best.ps).sort((a,b)=>hardness(b)-hardness(a)).slice(0,n);// too few versions of that question: first other questions of the topic, then repeats
+  if(!best)return exitTicketSet({...l,skills:['intOps']},seed,n,mode);const ps=r.shuffle(best.ps).sort((a,b)=>(hard?shortNum(b)-shortNum(a):0)||hardness(b)-hardness(a)).slice(0,n);// too few versions of that question: first other questions of the topic, then repeats
   const used=new Set(ps.map(xtKey));
-  for(const same of [true,false])for(let t=0;t<300&&ps.length<n;t++){let p;try{p=makeProblem(same?best.skill:pick(r,l.skills),r,same?best.lv:t%3)}catch(e){continue}const k=xtKey(p);if(used.has(k)||p.mc&&p.choices.length<4)continue;used.add(k);ps.push(p)}
+  for(const same of [true,false])for(let t=0;t<300&&ps.length<n;t++){let p;try{p=makeProblem(same?best.skill:pick(r,l.skills),r,same?best.lv:t%3)}catch(e){continue}const k=xtKey(p);if(used.has(k)||p.mc&&p.choices.length<4||hard&&t<200&&!shortNum(p))continue;used.add(k);ps.push(p)}
   while(ps.length<n)ps.push(makeProblem(best.skill,r,best.lv));
   // hard: typed answers (a question with given choices shows all of them)
   return ps.map(p=>Object.assign(p,{opts:hard?(p.mc?nOptions(p,r,p.choices.length):null):nOptions(p,r,M.k)}));
@@ -68,7 +71,7 @@ function xtBody(p){
 function exitTicket(cid,l){
   let seed=rndSeed(),ps,answered={},N=0,who=[],mode=XT_MODES[localStorage.getItem('maths.xtmode')]?localStorage.getItem('maths.xtmode'):'easy',vals={},act=-1;
   const kids=classSeats(cid).filter(Boolean),away=new Set();const nKey='maths.nstud.'+cid;
-  const o=openOverlay('xt',`<div class="ovbar"><b>Exit ticket</b><span class="xtsub">${l.title} · <b class="xtlvl"></b> · find your ${kids.length?'name':'number'}</span><span class="sp"></span><span class="xtscore"></span>${timerHTML()}<button class="btn alt" data-x="count">Students</button><button class="btn alt" data-x="reveal">Show answers</button><button class="btn alt" data-x="new">New numbers</button><button class="btn" data-close>Close ✕</button></div><div class="xtcommon" hidden></div><div class="xtgrid"></div><div class="xtpad" hidden><div class="xtpv"></div><div class="xtpk">${PAD.map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div><div class="xtpa"><button data-k="x" class="alt">✕</button><button data-k="go" class="go">Check ✔</button></div></div><div class="xtask" hidden><form class="seatform xtn1"><h3>How many students?</h3><div class="xtcount"><button type="button" class="btn alt" data-d="-1" aria-label="One less">−</button><input type="number" name="n" min="1" max="40" step="1" required aria-label="Number of students"><button type="button" class="btn alt" data-d="1" aria-label="One more">+</button></div><div class="xtlv">${Object.entries(XT_MODES).map(([k,m])=>`<button type="button" data-lv="${k}" aria-pressed="false"><b>${m.name}</b><small>${m.sub}</small></button>`).join('')}</div>${kids.length?`<div class="xtkids">${kids.map((k,i)=>`<button type="button" data-kid="${i}" aria-pressed="true">${avHTML(k)}<span>${esc(k.name)}</span></button>`).join('')}</div><p class="note">Click a student who is absent.</p>`:''}<p class="note">The exit ticket gets one question for each student and 2 extra: the hardest question type of the topic at the chosen level, hardest versions first.</p><div class="row"><button class="btn">Start exit ticket</button><span class="sp"></span><button type="button" class="btn alt" data-k="no">Cancel</button></div></form></div>`);
+  const o=openOverlay('xt',`<div class="ovbar"><b>Exit ticket</b><span class="xtsub">${l.title} · <b class="xtlvl"></b> · find your ${kids.length?'name':'number'}</span><span class="xtmodes" role="group" aria-label="Level">${Object.entries(XT_MODES).map(([k,m])=>`<button class="btn alt" data-m="${k}" title="${m.sub}">${m.name}</button>`).join('')}</span><span class="sp"></span><span class="xtscore"></span>${timerHTML()}<button class="btn alt" data-x="count">Students</button><button class="btn alt" data-x="reveal">Show answers</button><button class="btn alt" data-x="new">New numbers</button><button class="btn" data-close>Close ✕</button></div><div class="xtcommon" hidden></div><div class="xtgrid"></div><div class="xtpad" hidden><div class="xtpv"></div><div class="xtpk">${PAD.map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div><div class="xtpa"><button data-k="x" class="alt">✕</button><button data-k="go" class="go">Check ✔</button></div></div><div class="xtask" hidden><form class="seatform xtn1"><h3>How many students?</h3><div class="xtcount"><button type="button" class="btn alt" data-d="-1" aria-label="One less">−</button><input type="number" name="n" min="1" max="40" step="1" required aria-label="Number of students"><button type="button" class="btn alt" data-d="1" aria-label="One more">+</button></div><div class="xtlv">${Object.entries(XT_MODES).map(([k,m])=>`<button type="button" data-lv="${k}" aria-pressed="false"><b>${m.name}</b><small>${m.sub}</small></button>`).join('')}</div>${kids.length?`<div class="xtkids">${kids.map((k,i)=>`<button type="button" data-kid="${i}" aria-pressed="true">${avHTML(k)}<span>${esc(k.name)}</span></button>`).join('')}</div><p class="note">Click a student who is absent.</p>`:''}<p class="note">The exit ticket gets one question for each student and 2 extra: the hardest question type of the topic at the chosen level, hardest versions first. Easy: choose from 4 answers. Medium: choose from 6. Hard: type a short number on the keypad.</p><div class="row"><button class="btn">Start exit ticket</button><span class="sp"></span><button type="button" class="btn alt" data-k="no">Cancel</button></div></form></div>`);
   const grid=$('.xtgrid',o),score=()=>{const v=Object.values(answered);$('.xtscore',o).textContent=`Answered ${v.length} / ${N} · correct ${v.filter(Boolean).length}`};
   const lab=p=>p.label&&p.label!=='Answer ='?p.label:'';
   const answerHTML=p=>p.opts?`<div class="xto">${p.opts.list.map((t,j)=>`<button data-j="${j}"><b>${'ABCDEFGH'[j]}</b> ${t}</button>`).join('')}</div>`
@@ -132,8 +135,10 @@ function exitTicket(cid,l){
     if(m){e.preventDefault();e.stopPropagation();padKey(m)}};
   addEventListener('keydown',keys,true);o.pad=padKey;o.ps=()=>ps;
   const dlg=$('.xtask',o),f=$('form',dlg);
-  const lvShow=()=>{$('.xtlvl',o).textContent=`${XT_MODES[mode].name} · ${XT_MODES[mode].sub}`;$$('[data-lv]',f).forEach(b=>{b.classList.toggle('on',b.dataset.lv===mode);b.setAttribute('aria-pressed',b.dataset.lv===mode)})};
+  const lvShow=()=>{$('.xtlvl',o).textContent=`${XT_MODES[mode].name} · ${XT_MODES[mode].sub}`;$$('[data-m]',o).forEach(b=>{b.classList.toggle('on',b.dataset.m===mode);b.setAttribute('aria-pressed',b.dataset.m===mode)});$$('[data-lv]',f).forEach(b=>{b.classList.toggle('on',b.dataset.lv===mode);b.setAttribute('aria-pressed',b.dataset.lv===mode)})};
   $$('[data-lv]',f).forEach(b=>b.onclick=()=>{mode=b.dataset.lv;try{localStorage.setItem('maths.xtmode',mode)}catch(e){}lvShow()});
+  // the level can be changed during the ticket too: new questions at that level
+  $$('[data-m]',o).forEach(b=>b.onclick=()=>{mode=b.dataset.m;try{localStorage.setItem('maths.xtmode',mode)}catch(e){}lvShow();if(N){seed=rndSeed();build()}});
   const ask=()=>{padClose();lvShow();dlg.hidden=false;f.n.value=N?N-2:(kids.length||+localStorage.getItem(nKey)||20);f.n.focus();f.n.select()};
   $$('[data-d]',f).forEach(b=>b.onclick=()=>{f.n.value=Math.max(1,Math.min(40,(+f.n.value||0)+ +b.dataset.d))});
   f.onsubmit=e=>{e.preventDefault();const k=Math.max(1,Math.min(40,Math.round(+f.n.value)||1));try{localStorage.setItem(nKey,k)}catch(e){}dlg.hidden=true;N=k+2;who=kids.filter((x,i)=>!away.has(i)).slice(0,k);build()};
@@ -142,7 +147,7 @@ function exitTicket(cid,l){
   $('[data-x=count]',o).onclick=ask;
   $('[data-k=no]',f).onclick=()=>{if(N)dlg.hidden=true;else closeOverlay()};
   ['new','reveal'].forEach(k=>{const b=$(`[data-x=${k}]`,o),go=b.onclick;b.onclick=()=>{if(N)go()}});
-  ltTick();ask();
+  ltTick();lvShow();ask();
 }
 
 // ===================== battle mode =====================

@@ -21,6 +21,31 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if
   if(b.dataset.tool==='board')whiteboard();else if(b.dataset.tool==='shorts')shortsToggle();else if(b.dataset.tool==='map')topicMap();else if(b.dataset.tool==='nf')numberFacts();else if(b.dataset.tool==='seat'&&isTeacher())seating(b.dataset.cid);else if(!isTeacher())return;else if(CUR&&b.dataset.tool==='exit')exitTicket(CUR.cid,CUR.l);else if(CUR&&b.dataset.tool==='battle')battle(CUR.cid,CUR.l)});
 window.onLessonWarn=()=>CUR?`<button data-tool="exit" class="btn">Open exit ticket</button>`:'';
 
+// ---------- on-screen keypad for typed answers ----------
+// ⌨ beside the answer box shows it under the box; it then opens by itself for every answer (remembered).
+// It opens by itself on touch screens too, where it replaces the phone keyboard.
+const KP_KEYS=['7','8','9','4','5','6','1','2','3','−','0','.','/','⌫','C'];
+const kpAuto=()=>{const v=localStorage.getItem('maths.kpad');return v===null?!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches):v==='1'};
+function attachPad(inp,onGo){
+  const b=document.createElement('button');b.type='button';b.className='kpbtn';b.title='On-screen keypad';b.setAttribute('aria-label','On-screen keypad');b.textContent='⌨';
+  inp.after(b);let pad=null;
+  const close=()=>{if(pad){pad.remove();pad=null}b.classList.remove('on');b.setAttribute('aria-pressed','false');inp.inputMode='decimal'};
+  const open=()=>{if(pad||inp.disabled)return;pad=document.createElement('div');pad.className='kpad';
+    pad.innerHTML=KP_KEYS.map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('')+(onGo?'<button type="button" data-k="go" class="go">Check ✔</button>':'');
+    (inp.closest('.ans')||inp).after(pad);b.classList.add('on');b.setAttribute('aria-pressed','true');
+    if(matchMedia('(pointer: coarse)').matches)inp.inputMode='none';   // no phone keyboard on top of it
+    pad.onpointerdown=e=>e.preventDefault();   // the answer box keeps the focus and the cursor
+    pad.onclick=e=>{const k=e.target.dataset.k;if(!k)return;if(k==='go')return onGo();
+      const v=inp.value,a=inp.selectionStart??v.length,z=inp.selectionEnd??a;let s=v,c=a;
+      if(k==='C'){s='';c=0}else if(k==='⌫'){if(a!==z){s=v.slice(0,a)+v.slice(z)}else if(a>0){s=v.slice(0,a-1)+v.slice(a);c=a-1}}
+      else if(k==='−'){if(v.startsWith('-')||v.startsWith('−')){s=v.slice(1);c=Math.max(0,a-1)}else{s='-'+v;c=a+1}}
+      else{s=v.slice(0,a)+k+v.slice(z);c=a+1}
+      inp.value=s;try{inp.setSelectionRange(c,c)}catch(err){}inp.dispatchEvent(new Event('input',{bubbles:true}))}};
+  b.onclick=()=>{if(pad){close();localStorage.setItem('maths.kpad','0')}else{open();localStorage.setItem('maths.kpad','1');inp.focus()}};
+  inp.addEventListener('focus',()=>{if(kpAuto())open()});
+  return {open,close};
+}
+
 // ---------- problem card ----------
 function problemCard(p,o={}){
   const id=++uid,el=document.createElement('div');el.className='q';
@@ -39,6 +64,7 @@ function problemCard(p,o={}){
       if(ok){card.ok=true;el.className='q ok';$('.status',el).textContent='Correct';$('.fb',el).className='fb ok';$('.fb',el).textContent='';$('.sol',el).hidden=false}
       else{if(card.ok!==true)card.ok=false;el.className='q no';$('.status',el).textContent='Not correct';$('.fb',el).className='fb no';$('.fb',el).textContent=''}
       if(o.onChange)o.onChange(card)}};
+  {const t=$('input[type=text]',el);if(t)card.pad=attachPad(t,o.exam?null:()=>card.check())}
   if(!o.exam){
     $('.chk',el).onclick=()=>card.check();
     const t=$('input[type=text]',el);if(t)t.addEventListener('keydown',e=>{if(e.key==='Enter')card.check()});
