@@ -195,3 +195,14 @@ body.shorts-on{padding-right:var(--shw)}
 .kpad button:active{transform:scale(.95)}.kpad .go{grid-column:1/-1;background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-size:1rem}
 .q.ok .kpad,.q.ok .kpbtn{display:none}
 @media print{.kpbtn,.kpad{display:none}}
+
+/* make-up topic: "Spot the mistake" cards, and the list of ideas to look at again after the quiz */
+.fixes{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1rem;align-items:stretch}
+@media(min-width:800px){.fixes.four{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.tabs{flex-wrap:wrap}.tabs a,.tabs .learnbtn{white-space:nowrap}}
+.fixc{display:flex;flex-direction:column;gap:.6rem;text-align:left;font:inherit;font-size:1.15rem;line-height:1.5;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--mc,var(--brand));border-radius:12px;padding:1rem 1.1rem;cursor:pointer}
+.fixc[aria-expanded=true]{cursor:default}
+.fixbad,.fixgood{display:flex;gap:.5rem;border-radius:8px;padding:.5rem .7rem;font-weight:700}
+.fixbad{background:var(--bad-bg);color:var(--bad)}.fixgood{background:var(--ok-bg);color:var(--ok)}
+.fixans{display:flex;flex-direction:column;gap:.6rem}.fixans[hidden],.fixask[hidden]{display:none}
+.again ul{margin:.4rem 0 .6rem;padding-left:1.2rem}

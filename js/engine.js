@@ -11,9 +11,9 @@ const MOD_COLORS=['#2455d6','#7c3aed','#0d9488','#c2410c','#0891b2','#be185d','#
 window.COURSES={};
 COURSE_IDS.forEach(cid=>{
   const P=window.PLANS[cid];let n=0;
-  const modules=P.chapters.map((ch,i)=>({n:i+1,title:ch.title,goals:ch.goals,color:MOD_COLORS[i%MOD_COLORS.length],
-    lessons:ch.topics.map((t,j)=>Object.assign({},t,{n:++n,week:i+1,inweek:j+1,sec:`${i+1}.${j+1}`,part:1,obj:[]}))}));
-  const all=[...new Set(modules.flatMap(m=>m.lessons.flatMap(l=>l.skills)).filter(s=>s!=='REVIEW'))];
+  const modules=P.chapters.map((ch,i)=>({n:i+1,title:ch.title,goals:ch.goals,makeup:!!ch.makeup,color:ch.makeup?'#b45309':MOD_COLORS[i%MOD_COLORS.length],
+    lessons:ch.topics.map((t,j)=>Object.assign({},t,{n:++n,week:i+1,inweek:j+1,sec:ch.makeup?`↻${j+1}`:`${i+1}.${j+1}`,makeup:!!ch.makeup,part:1,obj:[]}))}));
+  const all=[...new Set(modules.filter(m=>!m.makeup).flatMap(m=>m.lessons.flatMap(l=>l.skills)).filter(s=>s!=='REVIEW'))];
   modules.forEach(m=>m.lessons.forEach(l=>{if(l.skills.includes('REVIEW')){l.review=true;l.skills=all}}));
   window.COURSES[cid]={id:cid,name:P.name,source:P.source,playlist:P.playlist,modules,weeks:modules};
 });
@@ -46,7 +46,7 @@ function ansText(p){
 
 // problems for one topic: its skills in turn, easy → hard
 function lessonProblems(cid,lesson,n,seed,levels){
-  const r=mkR(seed),names=lesson.review?r.shuffle(lesson.skills):lesson.skills,out=[];
+  const r=mkR(seed),names=lesson.review||lesson.makeup?r.shuffle(lesson.skills):lesson.skills,out=[];
   const pat=levels||[0,0,0,0,1,1,1,1,1,2,2,2];
   for(let i=0;i<n;i++)out.push(makeProblem(names[i%names.length],r,pat[i%pat.length]));
   return out;
@@ -60,8 +60,8 @@ function examProblems(cid,mods,n,seed){
 }
 function examDefs(cid){
   const c=course(cid),defs=[],real=c.modules.filter(m=>m.lessons.some(l=>!l.review));
-  real.forEach(m=>defs.push({id:`${cid}-m${m.n}`,cid,kind:'module',title:`${m.title} test`,weeks:[m.n],n:12,min:20,sub:`Module ${m.n}`}));
-  defs.push({id:`${cid}-final`,cid,kind:'final',title:`${c.name} final exam`,weeks:real.map(m=>m.n),n:40,min:90,sub:'All modules'});
+  real.forEach(m=>defs.push({id:`${cid}-m${m.n}`,cid,kind:'module',makeup:m.makeup,title:m.makeup?'Make-up quiz: number and algebra':`${m.title} test`,weeks:[m.n],n:12,min:20,sub:m.makeup?'After the make-up topic':`Module ${m.n}`}));
+  defs.push({id:`${cid}-final`,cid,kind:'final',title:`${c.name} final exam`,weeks:real.filter(m=>!m.makeup).map(m=>m.n),n:40,min:90,sub:'All modules'});
   return defs;
 }
 const markLessonDone=(cid,n,score,total)=>{const k=`${cid}-${n}`,o=ST.done[k]||{best:0,total};o.best=Math.max(o.best,score);o.total=total;ST.done[k]=o;saveState()};

@@ -5,8 +5,8 @@ const REDUCED=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce
 // Title letters fade away and come back; now and then one hangs from its last nail, wobbles and falls.
 function titleSlide(h,cid,l,m,c){
   const words=l.title.split(' ').map(w=>`<span class="tw">${[...w].map(ch=>`<span class="tl">${esc(ch)}</span>`).join('')}</span>`).join(' ');
-  h.innerHTML=`<div class="tslide" style="--mc:${m.color}"><div class="ts-k">${c.name} · Module ${m.n}</div><h1 class="ts-t">${words}</h1>
-    <div class="ts-s">${m.title} · Lesson${l.nLessons>1?'s':''} ${l.lessons}</div><div class="ts-go note">Press → to begin</div></div>`;
+  h.innerHTML=`<div class="tslide" style="--mc:${m.color}"><div class="ts-k">${c.name} · ${l.makeup?'Catch up':`Module ${m.n}`}</div><h1 class="ts-t">${words}</h1>
+    <div class="ts-s">${l.makeup?'Spot the mistake, practise, then take the quiz':`${m.title} · Lesson${l.nLessons>1?'s':''} ${l.lessons}`}</div><div class="ts-go note">Press → to begin</div></div>`;
   h.classList.add('fill');
   const box=$('.tslide',h),ls=$$('.tl',h).filter(x=>/[^\s.,:;()'’\-–]/.test(x.textContent));
   const busy=new Set();let falling=false,timer=null;

@@ -2,8 +2,8 @@
 <header class="top"><a class="logo" href="#/">MathQuest</a><nav><a data-nav="y8"></a><a data-nav="y10"></a><a data-nav="exams"></a></nav><span id="hdrTimer"></span><details class="tools"><summary>Tools</summary><div id="toolsMenu"></div></details><button id="themeBtn"></button></header><main id="app"></main><pre id="res"></pre>
 <script>localStorage.clear();location.hash='#/y8/l/5/practice';window.confirm=()=>true;window.NO_BFS=true;
 const DAY=new Date();DAY.setHours(0,0,0,0);let FAKE=DAY.getTime()+7*3600e3;window.LT_CLOCK=()=>FAKE;const at=(h,m,s=0)=>{FAKE=DAY.getTime()+((h*60+m)*60+s)*1000;ltTick()};</script>
-<script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="data/graph.js"></script>
-<script src="data/shorts.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/engine.js"></script><script src="js/auth.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script>
+<script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="data/graph.js"></script><script src="data/makeup.js"></script>
+<script src="data/shorts.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/g_makeup.js"></script><script src="js/engine.js"></script><script src="js/auth.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script>
 <script src="js/shorts.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/stix.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/ui.js"></script>
 <script>
 const out=[],bad=[];const log=s=>out.push(s),fail=s=>{bad.push(s);out.push('FAIL '+s)};
@@ -26,7 +26,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   // every topic's slides: walk all slides, press every step
   for(const cid of COURSE_IDS)for(const l of allLessons(cid)){
     location.hash=`#/${cid}/l/${l.n}/slides`;await wait(20);
-    const names=[];for(let i=0;i<14;i++){names.push(document.getElementById('dn').textContent);if(DECK.h.stepNext){let k=0;while(DECK.h.stepNext()&&k<20)k++}
+    const names=[];for(let i=0;i<20;i++){names.push(document.getElementById('dn').textContent);if(DECK.h.stepNext){let k=0;while(DECK.h.stepNext()&&k<20)k++}
       if(/undefined|NaN/.test(document.getElementById('stage').innerHTML))fail(`${cid} ${l.n} slide ${names[i]} has undefined/NaN`);const b=document.getElementById('nt');if(b.disabled)break;b.click()}
     if(l.n===1||l.n===34)log(`${cid} topic ${l.n} slides: ${names.join(' | ')}`);
     if(l.videos&&!names.includes('Video'))fail('video slide missing '+cid+l.n);
@@ -181,7 +181,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    const overlap=G.cols.some(c=>c.some((k,i)=>i&&G.N[c[i-1]].top+G.N[c[i-1]].h>G.N[k].top));
    const roots=topics.filter(k=>!G.N[k].deps.length).length,bad=Object.entries(TOPIC_DEPS).flatMap(([k,v])=>[k,...v]).filter(k=>!G.N[k]).concat(CAREERS.flatMap(j=>j.needs).filter(k=>!G.N[k]));
    log(`topic map: ${topics.length} topics, ${roots} starting topics, ${jobs.length} careers, ${G.cols.length} columns, ${o.querySelectorAll('.tmn').length} boxes, ${o.querySelectorAll('.tme').length} lines, loops ${loops.length}, overlap ${overlap}, unknown keys ${bad.join(',')||0}`);
-   const want=COURSE_IDS.reduce((s,c)=>s+allLessons(c).filter(l=>!l.review).length,0);
+   const want=COURSE_IDS.reduce((s,c)=>s+allLessons(c).filter(l=>!l.review&&!l.makeup).length,0);
    if(topics.length!==want||jobs.length!==CAREERS.length||!jobs.every(k=>lastCol.includes(k))||loops.length||overlap||bad.length||o.querySelectorAll('.tmn').length!==G.order.length)fail('topic map graph');
    o.querySelector('.tmn[data-k="y8-2"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));await wait(20);const side=o.querySelector('.tmside');
    const qs=TM.q.qs;log(`topic map panel: "${side.querySelector('h3').textContent}", questions ${qs.map(p=>p.level+(p.mc?' (choices)':'')).join(' + ')}, keypad ${side.querySelectorAll('.tmpad button').length} keys, dimmed ${o.querySelectorAll('.tmn.dim').length}`);
@@ -251,6 +251,15 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    st.querySelector('[data-s=new]').click();await wait(20);const q2=document.querySelector('.stxq1').textContent;
    log(`stix: themes ${JSON.stringify(th)}, topics without a board question ${bad.length}, with a picture ${COURSE_IDS.flatMap(c=>allLessons(c)).filter(l=>needsFig(stxProblem(l,5))).length}; slide "${q}" ${a}, ${figs} figures, new question changes it ${q!==q2}`);
    if(bad.length||figs<5||!q||!/\d/.test(a))fail('stix slide '+bad.join(','))}
+  // make-up topic: last topic, shown first, own quiz, kept out of the final exam and the mixed review
+  {const l=allLessons('y8').find(x=>x.makeup),last=allLessons('y8').length,d=examDefs('y8').find(x=>x.makeup),fin=examDefs('y8').find(x=>x.kind==='final'),own=l.skills.filter(s=>/^mk_/.test(s)),rev=allLessons('y8').find(x=>x.review),back=location.hash,slide=DECK?DECK.i:-1;
+   location.hash='#/y8';await wait(60);const top=document.querySelector('section.module').textContent.includes('Make-up');
+   location.hash=`#/y8/l/${l.n}/slides`;await wait(40);let fixes=0,shown=0;for(;;){if(/^Spot the mistake/.test(document.getElementById('dn').textContent)){while(DECK.h.stepNext());fixes++;shown+=[...document.querySelectorAll('.fixans')].filter(x=>!x.hidden).length}const b=document.getElementById('nt');if(b.disabled)break;b.click()}
+   const link=document.querySelector(`#stage a[href="#/exam/${d.id}"]`);
+   location.hash='#/exam/'+d.id;await wait(40);document.getElementById('start').click();const cs=CARDS(),miss=cs[0].p.skill;cs.slice(1).forEach(fill);document.getElementById('sub').click();await wait(20);
+   const links=[...document.querySelectorAll('.again li a')],types=new Set(cs.map(c=>c.p.skill)).size,broken=Object.values(MAKEUP_SKILLS).filter(s=>!allLessons('y8').some(x=>x.title===s[1])).length;
+   log(`make-up: topic ${l.n} of ${last}, shown first ${top}, ${fixes} mistake slides with ${shown} cards, videos ${l.videos.length}, quiz ${d.n} questions of ${types} types, score "${document.querySelector('.result').textContent}", look again: ${links.map(a=>a.textContent).join()}`);
+   if(l.n!==last||!top||fixes!==3||shown!==10||!link||cs.length!==12||types!==l.skills.length||links.length!==1||!document.querySelector('.again').textContent.includes(MAKEUP_SKILLS[miss][0])||broken||moduleSkills('y8',fin.weeks).some(s=>own.includes(s))||rev.skills.some(s=>own.includes(s)))fail('make-up topic');location.hash=back;await wait(60);if(slide>=0&&DECK)go(slide)}
   // stix: a different story for every topic of a course, and a key-word poster where the topic has key words
   {const dup=[],caps=new Set();let posters=0,tot=0;
    for(const cid of COURSE_IDS){const seen=new Set();for(const l of allLessons(cid)){const P=stxPlan(cid,l),k=P.i.k+P.t.k+P.o.k;if(seen.has(k))dup.push(cid+'-'+l.n);seen.add(k);tot++;

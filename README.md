@@ -4,6 +4,7 @@ Interactive maths lessons for Year 8 and Year 10. Open `index.html` in Chrome or
 
 ## What is in it
 - **Year 8 and Year 10 courses.** The topics come from the school's Edupage teaching plans (`y8_plan_edupage.xls`, `y10_plan_edupage.xls`). Each chapter of a plan is a **module**, and each row is a **topic card** that shows its lesson numbers. Each module lists its curriculum objectives and has a module test.
+- **Make-up topic (Year 8).** *Make-up: number and algebra* is at the top of the Year 8 page. It goes back over ten ideas that often go wrong: types of numbers, prime factors, significant figures, squaring a negative number, a minus in front of a bracket, like terms, factorising, changing the subject, equations with fractions, and inequalities. It has the usual slides plus three *Spot the mistake* slides (Space shows what went wrong and the right working). Practice mixes the ten ideas. The **follow-up quiz** (12 questions, 20 minutes, also on the Exams page) covers all ten and then lists the ideas to look at again, with links to their topics. It is not part of the final exam, the mixed review or the topic map.
 - **Mark as learned.** Each topic has a *Mark as learned* button: on the topic cards, next to the Slides and Practice tabs, and on the last slide. Learned topics turn green, and the course page shows how many topics are learned in total and in each module. This is saved in the browser (localStorage `maths.v2`, with the other progress); click again to undo.
 - **Slides for every topic**, in this order:
   1. Title. The title's letters fade away and come back. This happens rarely (one effect every few seconds), and now and then a letter hangs from its last nail, wobbles and falls. Under the title, Stix acts out a science story, one after another in random order (12 seconds each): Newton's apple, Archimedes in the bath, Galileo's tower, young Gauss adding 1 to 100, Pythagoras' squares and Eratosthenes measuring the Earth. ↻ shows another story; ✕ hides them (remembered), and *Stix ▸* brings them back.
@@ -102,6 +103,7 @@ Year 8 topics embed videos from the playlist *Cambridge Lower Secondary Mathemat
 |---|---|
 | `data/y8.js`, `data/y10.js` | Courses built from the Edupage plans. Do not edit these by hand. |
 | `tools/build_plans.py` | Rebuilds the two data files. It also maps each topic to its question types, demo and videos. Run `python tools/build_plans.py` (the `.xls` plans must be in the folder above `MathQuest`). |
+| `data/makeup.js`, `js/g_makeup.js` | The Year 8 make-up topic (its ideas, *Spot the mistake* cards and links) and its question types. Keep it as the last chapter: saved progress uses topic numbers. |
 | `js/lib.js`, `js/g_*.js` | Problem generators. Each one takes `(random, level)` and returns a question with solution steps. Some also return optional figure frames for the step-by-step examples. |
 | `js/demos.js` | Interactive demos. |
 | `js/timer.js` | 40-minute lesson timer. |

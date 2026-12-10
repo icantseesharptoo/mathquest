@@ -156,7 +156,7 @@ async function studentsPage(){
   const sorted=rows=>rows.sort((a,b)=>sort==='name'?String(a.name).localeCompare(b.name):(b.solved||0)-(a.solved||0));
   // the grid shows one year: one column per topic, then the tests
   const gridCols=cid=>({mods:course(cid).modules,les:allLessons(cid).map(l=>({k:`${cid}_${l.n}`,head:l.sec,title:`${l.sec} ${l.title}`,color:course(cid).modules[l.week-1].color})),
-    ex:examDefs(cid).map(d=>({k:d.id.replace(/-/g,'_'),head:d.kind==='final'?'Final':'M'+d.weeks[0],title:d.title}))});
+    ex:examDefs(cid).map(d=>({k:d.id.replace(/-/g,'_'),head:d.kind==='final'?'Final':d.makeup?'↻ quiz':'M'+d.weeks[0],title:d.title}))});
   const heat=c=>!c?'':c<5?'h1':c<15?'h2':'h3';
   const csv=(cid,rows)=>{const G=gridCols(cid),q=v=>`"${String(v).replace(/"/g,'""')}"`;
     const lines=[['Name','Username','Solved','Mastered',...G.les.map(c=>c.title),...G.ex.map(c=>c.title)].map(q).join(',')];

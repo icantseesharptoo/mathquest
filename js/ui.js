@@ -90,14 +90,14 @@ function home(){
 function coursePage(cid){
   setNav(cid);const c=course(cid);
   const card=l=>{const pg=lessonProgress(cid,l.n),lr=isLearned(cid,l.n);return `<a class="tcard${lr?' learned':''}" href="#/${cid}/l/${l.n}" data-t="${(l.title+' '+l.plan).toLowerCase()}">
-      <div class="tc-top"><span class="tc-n">${l.sec}</span><span class="tc-l">Lesson${l.nLessons>1?'s':''} ${l.lessons}</span>${lessonComplete(cid,l.n)?'<span class="tc-ok" title="Practice passed">✓</span>':''}<button class="tc-learn" data-learn="${l.n}" aria-pressed="${lr}" title="${lr?'Learned: click to undo':'Mark as learned'}">${lr?'✔ Learned':'Mark learned'}</button></div>
+      <div class="tc-top"><span class="tc-n">${l.sec}</span><span class="tc-l">${l.makeup?'Catch up':`Lesson${l.nLessons>1?'s':''} ${l.lessons}`}</span>${lessonComplete(cid,l.n)?'<span class="tc-ok" title="Practice passed">✓</span>':''}<button class="tc-learn" data-learn="${l.n}" aria-pressed="${lr}" title="${lr?'Learned: click to undo':'Mark as learned'}">${lr?'✔ Learned':'Mark learned'}</button></div>
       <div class="tc-t">${l.title}</div>
       <div class="tc-m">${l.review?'Mixed questions from the whole year':`${l.skills.length} question type${l.skills.length>1?'s':''}`}${demoFor(l)?' · interactive demo':''}${l.videos?` · ${l.videos.length} video${l.videos.length>1?'s':''}`:''}</div>
       ${pg?`<div class="progress"><i style="width:${Math.min(100,pg.best/pg.total*100)}%"></i></div>`:''}</a>`};
   app.innerHTML=`${crumbs(['Home','#/'],[c.name])}<div class="row"><h1>${c.name}</h1><span class="sp"></span><button class="btn alt" data-tool="seat" data-cid="${cid}">🪑 Seating plan</button></div><div class="lrnbar"><b>${learnedCount(cid)} / ${allLessons(cid).length}</b> topics learned<div class="progress"><i style="width:${learnedCount(cid)/allLessons(cid).length*100}%"></i></div></div><p class="lead">Topics from the school teaching plan (<i>${c.source}</i>), grouped by module. Each card opens interactive slides and practice.</p>
    <input type="search" class="search" placeholder="Search topics" aria-label="Search topics">
-   ${c.modules.map(m=>{const done=m.lessons.filter(l=>lessonComplete(cid,l.n)).length,lrn=m.lessons.filter(l=>isLearned(cid,l.n)).length,ex=ST.exams[`${cid}-m${m.n}`],real=m.lessons.some(l=>!l.review);
-     return `<section class="module" style="--mc:${m.color}"><div class="modh"><span class="mnum">${m.n}</span><div class="mtt"><div class="mk">Module ${m.n} · lessons ${m.lessons[0].lessons.split('–')[0]}–${m.lessons[m.lessons.length-1].lessons.split('–').pop()}</div><h2>${m.title}</h2></div><span class="sp"></span><span class="wp">${lrn} / ${m.lessons.length} learned · ${done} practised</span>${real?`<a class="btn alt" href="#/exam/${cid}-m${m.n}">Module test${ex?` · best ${ex.best}/${ex.total}`:''}</a>`:''}</div>
+   ${[...c.modules].sort((a,b)=>b.makeup-a.makeup).map(m=>{const done=m.lessons.filter(l=>lessonComplete(cid,l.n)).length,lrn=m.lessons.filter(l=>isLearned(cid,l.n)).length,ex=ST.exams[`${cid}-m${m.n}`],real=m.lessons.some(l=>!l.review);
+     return `<section class="module" style="--mc:${m.color}"><div class="modh"><span class="mnum">${m.makeup?'↻':m.n}</span><div class="mtt"><div class="mk">${m.makeup?'Number basics and algebra':`Module ${m.n} · lessons ${m.lessons[0].lessons.split('–')[0]}–${m.lessons[m.lessons.length-1].lessons.split('–').pop()}`}</div><h2>${m.title}</h2></div><span class="sp"></span><span class="wp">${lrn} / ${m.lessons.length} learned · ${done} practised</span>${real?`<a class="btn alt" href="#/exam/${cid}-m${m.n}">${m.makeup?'Follow-up quiz':'Module test'}${ex?` · best ${ex.best}/${ex.total}`:''}</a>`:''}</div>
       ${m.goals.length?`<details class="goals"><summary>Curriculum objectives (${m.goals.length})</summary><ul>${m.goals.map(g=>`<li>${g}</li>`).join('')}</ul></details>`:''}
       <div class="tcards">${m.lessons.map(card).join('')}</div></section>`}).join('')}`;
   // the learned button sits inside the card's link, so it must not open the topic
@@ -109,8 +109,8 @@ function lessonPage(cid,n,tab,slide){
   setNav(cid);const l=lessonN(cid,n),c=course(cid);
   if(!l){app.innerHTML='<h1>Not found</h1>';return}
   CUR={cid,l};refreshTools();const m=c.modules[l.week-1];
-  app.innerHTML=`${crumbs(['Home','#/'],[c.name,`#/${cid}`],[`Module ${l.week}: ${m.title}`])}<h1>${l.title}</h1>
-    <div class="tabs"><a href="#/${cid}/l/${n}/slides" class="${tab==='slides'?'on':''}">Slides</a><a href="#/${cid}/l/${n}/practice" class="${tab==='practice'?'on':''}">Practice</a><button class="learnbtn" id="learn"></button>${l.videos||extrasFor(cid,l)?`<a href="#/${cid}/l/${n}/videos" class="${tab==='videos'?'on':''}">Videos${l.videos?` (${l.videos.length})`:''}</a>`:''}<span class="sp"></span>
+  app.innerHTML=`${crumbs(['Home','#/'],[c.name,`#/${cid}`],[l.makeup?m.title:`Module ${l.week}: ${m.title}`])}<h1>${l.title}</h1>
+    <div class="tabs"><a href="#/${cid}/l/${n}/slides" class="${tab==='slides'?'on':''}">Slides</a><a href="#/${cid}/l/${n}/practice" class="${tab==='practice'?'on':''}">Practice</a>${l.makeup?`<a href="#/exam/${cid}-m${l.week}">Follow-up quiz</a>`:''}<button class="learnbtn" id="learn"></button>${l.videos||extrasFor(cid,l)?`<a href="#/${cid}/l/${n}/videos" class="${tab==='videos'?'on':''}">Videos${l.videos?` (${l.videos.length})`:''}</a>`:''}<span class="sp"></span>
     ${n>1?`<a href="#/${cid}/l/${n-1}/${tab}" class="pn">← Previous topic</a>`:''}${n<allLessons(cid).length?`<a href="#/${cid}/l/${n+1}/${tab}" class="pn">Next topic →</a>`:''}</div><div id="tabBody"></div>`;
   learnBtn(cid,n);
   if(tab==='practice')practice(cid,l);else if(tab==='videos')videosTab(cid,l);else{slides(cid,l);if(slide)go(+slide)}
@@ -160,7 +160,7 @@ function exampleSlide(h,cid,l,start){
   const draw=()=>{
     p=makeProblem(skill,mkR(rndSeed()),lv);shown=0;
     h.innerHTML=`<div class="row exbar"><span class="lvtag">${['Easy','Medium','Hard'][lv]}</span><select class="exlv" aria-label="Level"><option value="0">Easy</option><option value="1">Medium</option><option value="2">Hard</option></select>
-      ${l.skills.length>1?`<select class="exsk" aria-label="Question type">${l.skills.map((s,i)=>`<option value="${s}" ${s===skill?'selected':''}>Type ${i+1}</option>`).join('')}</select>`:''}
+      ${l.skills.length>1?`<select class="exsk" aria-label="Question type">${l.skills.map((s,i)=>`<option value="${s}" ${s===skill?'selected':''}>${l.makeup?MAKEUP_SKILLS[s][0]:`Type ${i+1}`}</option>`).join('')}</select>`:''}
       <button class="btn alt exnew">New example</button><span class="sp"></span><button class="btn exnext">Show next step ▶</button><button class="btn alt exall">Show all</button></div>
       <div class="exgrid ${p.svg?'':'nofig'}"><div class="exq q"><div class="qt">${p.text||''}</div>${p.eq?`<div class="eq">${p.eq}</div>`:''}${p.mc?`<ol class="opts mc" type="A">${p.choices.map(c=>`<li>${c}</li>`).join('')}</ol>`:''}
         <ol class="sol steplist" hidden></ol></div>${p.svg?`<div class="exfig">${p.svg}</div>`:''}</div>`;
@@ -176,6 +176,15 @@ function exampleSlide(h,cid,l,start){
   };
   function next(){if(shown>p.steps.length)return false;shown++;upd();return true}
   h.stepNext=next;draw();
+}
+
+// ---------- make-up topic: spot the mistake ----------
+// each card shows wrong working; Space (or a click on the card) shows why it is wrong and the right working
+function fixSlide(h,[name,cards]){
+  h.innerHTML=`<div class="big">Spot the mistake: ${name}</div><div class="fixes${cards.length===4?' four':''}">${cards.map(([t,bad,why,good])=>`<button class="fixc" aria-expanded="false"><b class="fixt">${t}</b><span class="fixbad">✗ <span>${bad}</span></span><span class="fixans" hidden><span class="fixwhy">${why}</span><span class="fixgood">✓ <span>${good}</span></span></span><span class="fixask note">What went wrong?</span></button>`).join('')}</div>`;
+  const open=c=>{$('.fixans',c).hidden=false;$('.fixask',c).hidden=true;c.setAttribute('aria-expanded','true')};
+  $$('.fixc',h).forEach(c=>c.onclick=()=>open(c));
+  h.stepNext=()=>{const c=$('.fixc[aria-expanded=false]',h);if(!c)return false;open(c);return true};
 }
 
 // ---------- random problem wheel ----------
@@ -214,6 +223,7 @@ function slides(cid,l){
     ...(extrasFor(cid,l)?[{name:'Why it matters',mount:h=>whySlide(h,cid,l)}]:[]),
     ...(l.videos?[{name:'Video',mount:h=>{h.appendChild(videoBlock(cid,l))}}]:[]),
     ...(demo&&DEMOS[demo]?[{name:'Interactive demo',mount:h=>{const d=document.createElement('div');h.appendChild(d);mountDemo(d,DEMOS[demo]);h.stepNext=()=>d.demoNext?d.demoNext():false}}]:[]),
+    ...(l.makeup?MAKEUP_FIXES.map(f=>({name:'Spot the mistake',mount:h=>fixSlide(h,f)})):[]),
     ...ex.map((e,i)=>({name:`Example ${i+1}`,mount:h=>exampleSlide(h,cid,l,e)})),
     {name:'Stix story',mount:h=>stixSlide(h,cid,l)},
     {name:'Meme break',mount:h=>memeSlide(h)},
@@ -221,7 +231,7 @@ function slides(cid,l){
     {name:'Check',mount:h=>{
       const ps=lessonProblems(cid,l,3,rndSeed(),[0,1,2]);h.innerHTML='<div class="big">Check your understanding</div><div id="ck"></div>';
       ps.forEach((p,i)=>$('#ck',h).appendChild(problemCard(p,{title:`Question ${i+1}`}).el))}},
-    {name:'Practice',mount:h=>{h.innerHTML=`<div class="big">Practice</div><p><button class="learnbtn learnslide"></button></p><p><a class="btn" href="#/${cid}/l/${l.n}/practice">Start practice (12 questions)</a></p>${l.n<allLessons(cid).length?`<p><a href="#/${cid}/l/${l.n+1}">Next topic: ${lessonN(cid,l.n+1).title} →</a></p>`:''}<p class="note">Quiz the class on Kahoot: <a href="${TOOLS[2].u}" target="_blank" rel="noopener">open the channel ↗</a></p>`;learnBtn(cid,l.n)}},
+    {name:'Practice',mount:h=>{h.innerHTML=`<div class="big">Practice</div><p><button class="learnbtn learnslide"></button></p><p><a class="btn" href="#/${cid}/l/${l.n}/practice">Start practice (12 questions)</a></p>${l.makeup?`<p><a class="btn alt" href="#/exam/${cid}-m${l.week}">Follow-up quiz (20 minutes)</a></p>`:''}${l.n<allLessons(cid).length?`<p><a href="#/${cid}/l/${l.n+1}">Next topic: ${lessonN(cid,l.n+1).title} →</a></p>`:''}<p class="note">Quiz the class on Kahoot: <a href="${TOOLS[2].u}" target="_blank" rel="noopener">open the channel ↗</a></p>`;learnBtn(cid,l.n)}},
   ];
   body.innerHTML=`<div class="deck" id="deck" style="--mc:${m.color}"><div class="deckbar"><span id="dn"></span><div class="dots" id="dots"></div><span class="sp"></span>${timerHTML()}<details class="dtools"><summary>Tools</summary><div>${classTools()}${toolLinks()}</div></details><button class="ghost" data-tool="exit" title="Exit ticket for the last 5 minutes">🎟 Exit ticket</button><button class="ghost" data-tool="battle">⚔️ Battle</button><button class="ghost" data-tool="board">🖊 Board</button><button class="ghost" id="pen" title="Draw on the slide (P)" aria-pressed="false">✏️ Pen</button><button class="ghost" id="fs">Full screen</button></div><div class="stage" id="stage"></div>${penHTML()}<div class="decknav"><button class="btn alt" id="pv">Back</button><span id="num"></span><span class="note">Space = next step</span><button class="btn" id="nt">Next</button></div></div>`;
   DECK={i:0,items,h:null};
@@ -273,6 +283,9 @@ function runExam(def){
     cards.forEach(c=>{const v=c.value(),ok=v!==''&&checkAnswer(c.p,v);if(ok)score++;c.el.className='q '+(ok?'ok':'no');$('.status',c.el).textContent=ok?'Correct':(v===''?'No answer':'Not correct');$('.sol',c.el).hidden=false;$$('input',c.el).forEach(i=>i.disabled=true)});
     const b=ST.exams[def.id]||{best:0,total:def.n};b.best=Math.max(b.best,score);b.total=def.n;ST.exams[def.id]=b;saveState();countSolved(def.id,score);
     $('.timer').innerHTML=`<span class="result">Score ${score} / ${def.n} · ${Math.round(score/def.n*100)}%</span><span class="sp"></span><a class="btn alt" href="#/exams">All exams</a><a class="btn" href="#/exam/${def.id}">Try again</a>`;
+    if(def.makeup){   // which ideas to look at again, with a link to the topic that teaches each one
+      const wrong=[...new Set(cards.filter(c=>c.el.classList.contains('no')).map(c=>c.p.skill))],l=course(def.cid).modules[def.weeks[0]-1].lessons[0];
+      $('.timer').insertAdjacentHTML('afterend',`<div class="q again">${wrong.length?`<b>Look at these again</b><ul>${wrong.map(s=>{const [nm,t]=MAKEUP_SKILLS[s],x=allLessons(def.cid).find(y=>y.title===t);return `<li>${nm}: <a href="#/${def.cid}/l/${x.n}">${x.sec} ${x.title}</a></li>`}).join('')}</ul><a href="#/${def.cid}/l/${l.n}/practice">More make-up practice →</a>`:'<b>All correct. You have caught up!</b>'}</div>`)}
     window.scrollTo(0,0);
   };
   $('#sub').onclick=()=>{if(confirm('Submit the exam?'))submit()};

@@ -7,7 +7,7 @@ const TM_W=178,TM_H=46,TM_CG=62,TM_RG=10,TM_JW=206,TM_JH=60;
 
 function tmGraph(){
   const N={},order=[];
-  COURSE_IDS.forEach(cid=>course(cid).modules.forEach(m=>m.lessons.forEach(l=>{if(l.review)return;const k=`${cid}-${l.n}`;
+  COURSE_IDS.forEach(cid=>course(cid).modules.forEach(m=>m.lessons.forEach(l=>{if(l.review||l.makeup)return;const k=`${cid}-${l.n}`;
     N[k]={k,cid,l,m,deps:[],kids:[]};order.push(k)})));
   order.forEach(k=>{N[k].deps=(window.TOPIC_DEPS[k]||[]).filter(d=>N[d]);N[k].deps.forEach(d=>N[d].kids.push(k))});
   (window.CAREERS||[]).forEach(j=>{const k='job-'+j.id;N[k]={k,job:j,deps:j.needs.filter(d=>N[d]),kids:[]};N[k].deps.forEach(d=>N[d].kids.push(k));order.push(k)});
