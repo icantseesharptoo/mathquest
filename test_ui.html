@@ -4,7 +4,7 @@
 const DAY=new Date();DAY.setHours(0,0,0,0);let FAKE=DAY.getTime()+7*3600e3;window.LT_CLOCK=()=>FAKE;const at=(h,m,s=0)=>{FAKE=DAY.getTime()+((h*60+m)*60+s)*1000;ltTick()};</script>
 <script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="data/graph.js"></script><script src="data/makeup.js"></script>
 <script src="data/shorts.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/g_makeup.js"></script><script src="js/engine.js"></script><script src="js/auth.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script>
-<script src="js/shorts.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/stix.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/ui.js"></script>
+<script src="js/shorts.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/stix.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/noise.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/ui.js"></script>
 <script>
 const out=[],bad=[];const log=s=>out.push(s),fail=s=>{bad.push(s);out.push('FAIL '+s)};
 const fill=c=>{const p=c.p;if(p.mc){c.el.querySelector(`input[value="${p.ans}"]`).checked=true}else{c.el.querySelector('input[type=text]').value=p.ansStr?p.ansStr.split(' ')[0].replace(/−/g,'-'):String(p.ans)}};
@@ -244,6 +244,17 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    location.hash='#/paper/y8-sequences/answers/2026';await wait(40);const kn=document.querySelectorAll('.pkey tbody tr').length;
    location.hash='#/y8';await wait(20);const back=!document.body.classList.contains('paperview');
    log(`paper exams: ${out.join('; ')}; sheet ${qn} questions, key ${kn} rows, print view ${pv}, back to normal ${back}`);if(qn!==16||kn!==16||!pv||!back)fail('paper page')}
+  // noise detector: floating in the bottom-right corner, counts loud moments, berserk from the 3rd, drag moves it
+  {location.hash='#/';await wait(40);document.querySelector('#toolsMenu [data-tool=noise]').click();await wait(20);const w=document.getElementById('noisew'),R=w.getBoundingClientRect();
+   const corner=innerWidth-R.right<40&&innerHeight-R.bottom<40;let t=1e6;const feed=(v,ms)=>{for(let k=0;k<ms;k+=20){t+=20;noiseTick(v,t)}};
+   feed(5,500);const calm=w.dataset.mood;feed(95,600);const c1=NZ.count,m1=w.dataset.mood,q1=w.querySelector('.nzsay').textContent;feed(95,1000);const still=NZ.count;
+   feed(5,3000);feed(95,600);feed(5,3000);feed(95,600);const berserk=w.classList.contains('nzberserk'),q3=w.querySelector('.nzsay').textContent;feed(5,5000);const stays=w.classList.contains('nzberserk');
+   const bar=w.querySelector('.nzbar'),o={bubbles:true,pointerId:1,clientX:R.left+30,clientY:R.top+10};bar.setPointerCapture=()=>{};
+   bar.dispatchEvent(new PointerEvent('pointerdown',o));bar.dispatchEvent(new PointerEvent('pointermove',{...o,clientX:o.clientX-300,clientY:o.clientY-200}));bar.dispatchEvent(new PointerEvent('pointerup',o));
+   const R2=w.getBoundingClientRect(),moved=Math.round(R.left-R2.left)+','+Math.round(R.top-R2.top);w.querySelector('.nzreset').click();
+   log(`noise detector: corner ${corner}, ${calm} -> ${m1} "${q1}", count after one long noise ${still}, berserk at 3 ${berserk} "${q3}", stays ${stays}, moved ${moved}, after reset ${NZ.count} ${w.dataset.mood}`);
+   if(!corner||calm!=='calm'||c1!==1||m1!=='angry'||!q1||still!==1||!berserk||!NZ_BERSERK.includes(q3)||!stays||moved!=='300,200'||NZ.count||w.dataset.mood!=='calm')fail('noise detector');
+   noiseClose();localStorage.removeItem('maths.noise.pos');if(document.getElementById('noisew'))fail('noise close')}
   // shorts pane: open from the tools menu, step, add a link, hide
   {localStorage.removeItem('maths.shorts.extra');SH.i=0;document.querySelector('#toolsMenu [data-tool=shorts]').click();await wait(20);
    const p=document.querySelector('#shorts'),n0=p&&p.querySelector('.shn').textContent,th=p?p.querySelectorAll('.shth').length:0,pad=getComputedStyle(document.body).paddingRight;
