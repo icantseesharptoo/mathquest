@@ -97,7 +97,7 @@ function coursePage(cid){
   app.innerHTML=`${crumbs(['Home','#/'],[c.name])}<div class="row"><h1>${c.name}</h1><span class="sp"></span><button class="btn alt" data-tool="seat" data-cid="${cid}">🪑 Seating plan</button></div><div class="lrnbar"><b>${learnedCount(cid)} / ${allLessons(cid).length}</b> topics learned<div class="progress"><i style="width:${learnedCount(cid)/allLessons(cid).length*100}%"></i></div></div><p class="lead">Topics from the school teaching plan (<i>${c.source}</i>), grouped by module. Each card opens interactive slides and practice.</p>
    <input type="search" class="search" placeholder="Search topics" aria-label="Search topics">
    ${[...c.modules].sort((a,b)=>b.makeup-a.makeup).map(m=>{const done=m.lessons.filter(l=>lessonComplete(cid,l.n)).length,lrn=m.lessons.filter(l=>isLearned(cid,l.n)).length,ex=ST.exams[`${cid}-m${m.n}`],real=m.lessons.some(l=>!l.review);
-     return `<section class="module" style="--mc:${m.color}"><div class="modh"><span class="mnum">${m.makeup?'↻':m.n}</span><div class="mtt"><div class="mk">${m.makeup?'Number basics and algebra':`Module ${m.n} · lessons ${m.lessons[0].lessons.split('–')[0]}–${m.lessons[m.lessons.length-1].lessons.split('–').pop()}`}</div><h2>${m.title}</h2></div><span class="sp"></span><span class="wp">${lrn} / ${m.lessons.length} learned · ${done} practised</span>${real?`<a class="btn alt" href="#/exam/${cid}-m${m.n}">${m.makeup?'Follow-up quiz':'Module test'}${ex?` · best ${ex.best}/${ex.total}`:''}</a>`:''}</div>
+     return `<section class="module" style="--mc:${m.color}"><div class="modh"><span class="mnum">${m.makeup?'↻':m.n}</span><div class="mtt"><div class="mk">${m.makeup?'Number basics and algebra':`Module ${m.n} · lessons ${m.lessons[0].lessons.split('–')[0]}–${m.lessons[m.lessons.length-1].lessons.split('–').pop()}`}</div><h2>${m.title}</h2></div><span class="sp"></span><span class="wp">${lrn} / ${m.lessons.length} learned · ${done} practised</span>${real?`<a class="btn alt" href="#/exam/${cid}-m${m.n}">${m.makeup?'Follow-up quiz':'Module test'}${ex?` · best ${Math.round(ex.best/ex.total*100)}%`:''}</a>`:''}</div>
       ${m.goals.length?`<details class="goals"><summary>Curriculum objectives (${m.goals.length})</summary><ul>${m.goals.map(g=>`<li>${g}</li>`).join('')}</ul></details>`:''}
       <div class="tcards">${m.lessons.map(card).join('')}</div></section>`}).join('')}`;
   // the learned button sits inside the card's link, so it must not open the topic
@@ -261,7 +261,7 @@ document.addEventListener('keydown',e=>{
 // ---------- exams ----------
 function examsPage(){
   setNav('exams');
-  const link=d=>{const b=ST.exams[d.id];return `<a class="examlink" href="#/exam/${d.id}"><b>${d.title}</b><small>${d.n} questions · ${d.min} min</small>${b?`<div class="best">Best ${b.best} / ${b.total}</div>`:''}</a>`};
+  const link=d=>{const b=ST.exams[d.id];return `<a class="examlink" href="#/exam/${d.id}"><b>${d.title}</b><small>${d.n} questions · ${d.min} min</small>${b?`<div class="best">Best ${b.best} / ${b.total} · ${Math.round(b.best/b.total*100)}%</div>`:''}</a>`};
   const paper=d=>`<div class="examlink paperlink"><b>${course(d.cid).name} · ${d.title}</b><small>${d.n} questions · ${d.min} min · A4</small><div class="row"><a class="btn alt" href="#/paper/${d.id}/sheet/2026">Exam sheet</a><a class="btn alt" href="#/paper/${d.id}/answers/2026">Answer key</a></div></div>`;
   app.innerHTML=`<h1>Exams</h1>${isTeacher()?`<h2>Paper exams</h2><p class="note">Printable exam sheets with answer keys. Open one, then use 🖨 Print or save as PDF.</p><div class="examgrid">${PAPER_EXAMS.map(paper).join('')}</div>`:''}${allowedCourses().map(cid=>{const ds=examDefs(cid);return `<h2>${course(cid).name}</h2><h3>Final exam</h3><div class="examgrid">${ds.filter(d=>d.kind==='final').map(link).join('')}</div><h3 style="margin-top:1rem">Module tests</h3><div class="examgrid">${ds.filter(d=>d.kind==='module').map(link).join('')}</div>`}).join('')}`;
 }
@@ -281,7 +281,7 @@ function runExam(def){
   const submit=()=>{
     if(done)return;done=true;clearInterval(TIMER);let score=0;
     cards.forEach(c=>{const v=c.value(),ok=v!==''&&checkAnswer(c.p,v);if(ok)score++;c.el.className='q '+(ok?'ok':'no');$('.status',c.el).textContent=ok?'Correct':(v===''?'No answer':'Not correct');$('.sol',c.el).hidden=false;$$('input',c.el).forEach(i=>i.disabled=true)});
-    const b=ST.exams[def.id]||{best:0,total:def.n};b.best=Math.max(b.best,score);b.total=def.n;ST.exams[def.id]=b;saveState();countSolved(def.id,score);
+    const b=ST.exams[def.id]||{best:0,total:def.n};b.best=Math.max(b.best,score);b.total=def.n;ST.exams[def.id]=b;saveState();countSolved(def.id,score);if(typeof recordExam==='function')recordExam(def.id,score,def.n);
     $('.timer').innerHTML=`<span class="result">Score ${score} / ${def.n} · ${Math.round(score/def.n*100)}%</span><span class="sp"></span><a class="btn alt" href="#/exams">All exams</a><a class="btn" href="#/exam/${def.id}">Try again</a>`;
     if(def.makeup){   // which ideas to look at again, with a link to the topic that teaches each one
       const wrong=[...new Set(cards.filter(c=>c.el.classList.contains('no')).map(c=>c.p.skill))],l=course(def.cid).modules[def.weeks[0]-1].lessons[0];

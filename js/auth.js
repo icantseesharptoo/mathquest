@@ -4,11 +4,12 @@
      and get the 👩‍🏫 Students page.
    Firestore keeps one small document per user, users/<uid>:
      {role, name, username (students), year (students), solved: total correct answers, t: {y8_5: correct answers in
-      that topic, …}, m: {y8_5: date the topic was passed on the topic map, …}, last: time of the last update}
+      that topic, …}, m: {y8_5: date the topic was passed on the topic map, …}, x: {y8_m1: best result in that test, …},
+      last: time of the last update}
    Nothing else is sent: no answers, no questions, no seating plan. Correct answers are added up in the browser and
    sent at most every 15 seconds (and when the page is closed). */
 const FB_SDK='https://www.gstatic.com/firebasejs/10.12.2';
-const AUTH={on:!!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey),ready:false,user:null,profile:null,db:null,err:'',busy:false,pending:{n:0,t:{}},timer:0};
+const AUTH={on:!!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey),ready:false,user:null,profile:null,db:null,err:'',busy:false,pending:{n:0,t:{}},pendingX:{},timer:0};
 const isTeacher=()=>!AUTH.on||!!(AUTH.profile&&AUTH.profile.role==='teacher');
 const isStudent=()=>AUTH.on&&!!(AUTH.profile&&AUTH.profile.role==='student');
 const allowedCourses=()=>isTeacher()?COURSE_IDS:AUTH.profile&&COURSE_IDS.includes(AUTH.profile.year)?[AUTH.profile.year]:[];
@@ -66,6 +67,21 @@ function syncMastered(key,date){
   AUTH.profile.m=AUTH.profile.m||{};if(date)AUTH.profile.m[k]=date;else delete AUTH.profile.m[k];
   AUTH.db.collection('users').doc(AUTH.user.uid).update({['m.'+k]:date||F.delete(),last:F.serverTimestamp()}).catch(()=>{});
 }
+// a test submitted online: x.<id> = {b: best %, s and n: the score and number of questions of that best try,
+// a: attempts, l: last %, d: date of the last try}. The teacher sees these on the Students page (Test results).
+const resultPct=(s,n)=>n?Math.round(s/n*100):0;
+function recordExam(id,score,total){
+  if(!isStudent())return;const k=String(id).replace(/-/g,'_'),P=AUTH.profile;P.x=P.x||{};
+  const o=P.x[k]||{},p=resultPct(score,total),better=p>=(o.b||0);
+  const e={b:Math.max(o.b||0,p),s:better?score:o.s,n:better?total:o.n,a:(o.a||0)+1,l:p,d:new Date().toISOString().slice(0,10)};
+  P.x[k]=e;AUTH.pendingX[k]=e;flushResults();
+}
+function flushResults(){
+  const X=AUTH.pendingX,ks=Object.keys(X);if(!ks.length||!AUTH.db||!AUTH.user)return;
+  const upd={last:firebase.firestore.FieldValue.serverTimestamp()};ks.forEach(k=>{upd['x.'+k]=X[k];delete X[k]});
+  AUTH.db.collection('users').doc(AUTH.user.uid).update(upd).catch(()=>{   // try again later; a newer result wins
+    ks.forEach(k=>{if(!AUTH.pendingX[k])AUTH.pendingX[k]=upd['x.'+k]});setTimeout(flushResults,30000)});
+}
 // anyone signed in may change the name shown for them
 async function renameMe(){
   const P=AUTH.profile;if(!P||!AUTH.db)return;const n=prompt('Your name',P.name);if(n==null)return;const name=n.trim().slice(0,40);
@@ -73,7 +89,7 @@ async function renameMe(){
   try{await AUTH.db.collection('users').doc(AUTH.user.uid).update({name,last:firebase.firestore.FieldValue.serverTimestamp()});P.name=name;authUI()}
   catch(e){alert('Could not change the name: '+e.message)}
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSolved()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){flushSolved();flushResults()}});
 
 // ---------- header: who is signed in ----------
 function authUI(){
@@ -148,7 +164,7 @@ async function studentsPage(){
   try{const q=await AUTH.db.collection('users').where('role','==','student').get();list=q.docs.map(d=>({id:d.id,...d.data()}))}
   catch(e){app.innerHTML=`<h1>Students</h1><p class="fb no">Could not load the students: ${esc(e.message)}</p>`;return}
   if(location.hash!=='#/students')return;   // the teacher went elsewhere while it loaded
-  let year=localStorage.getItem('maths.syear')||'all',sort='solved',view=localStorage.getItem('maths.sview')==='grid'?'grid':'list';
+  let year=localStorage.getItem('maths.syear')||'all',sort='solved',view=['grid','results'].includes(localStorage.getItem('maths.sview'))?localStorage.getItem('maths.sview'):'list';
   const label=k=>{const m=k.match(/^(y\d+)_(\d+)$/);if(m&&lessonN(m[1],+m[2]))return `${course(m[1]).name.replace('Year ','Y')} · ${lessonN(m[1],+m[2]).title}`;
     const x=k.replace(/_/g,'-'),d=COURSE_IDS.flatMap(examDefs).find(e=>e.id===x);return d?d.title:k};
   const when=t=>t&&t.toDate?t.toDate().toLocaleDateString(undefined,{day:'numeric',month:'short'}):'–';
@@ -158,9 +174,15 @@ async function studentsPage(){
   const gridCols=cid=>({mods:course(cid).modules,les:allLessons(cid).map(l=>({k:`${cid}_${l.n}`,head:l.sec,title:`${l.sec} ${l.title}`,color:course(cid).modules[l.week-1].color})),
     ex:examDefs(cid).map(d=>({k:d.id.replace(/-/g,'_'),head:d.kind==='final'?'Final':d.makeup?'↻ quiz':'M'+d.weeks[0],title:d.title}))});
   const heat=c=>!c?'':c<5?'h1':c<15?'h2':'h3';
+  // best result in a test: green from 70 %, amber from 50 %, red below
+  const pc=c=>c>=70?'pg':c>=50?'pa':'pr';
+  const res=(s,k)=>(s.x||{})[k];
+  const resTip=(s,c,r)=>`${esc(s.name)} · ${esc(c.title)}: ${r?`best ${r.b}% (${r.s}/${r.n}), ${r.a} attempt${r.a>1?'s':''}, last ${r.l}% on ${r.d}`:'not taken online yet'}`;
+  const resCell=(s,c)=>{const r=res(s,c.k);return `<td class="${r?pc(r.b):''}" title="${resTip(s,c,r)}">${r?r.b+'%':''}</td>`};
+  const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
   const csv=(cid,rows)=>{const G=gridCols(cid),q=v=>`"${String(v).replace(/"/g,'""')}"`;
     const lines=[['Name','Username','Solved','Mastered',...G.les.map(c=>c.title),...G.ex.map(c=>c.title)].map(q).join(',')];
-    rows.forEach(s=>lines.push([s.name,s.username||'',s.solved||0,nm(s),...G.les.map(c=>((s.t||{})[c.k]||0)+((s.m||{})[c.k]?' ✓':'')),...G.ex.map(c=>(s.t||{})[c.k]||0)].map(q).join(',')));
+    rows.forEach(s=>lines.push([s.name,s.username||'',s.solved||0,nm(s),...G.les.map(c=>((s.t||{})[c.k]||0)+((s.m||{})[c.k]?' ✓':'')),...G.ex.map(c=>{const r=res(s,c.k);return r?r.b+'%':''})].map(q).join(',')));
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));
     a.download=`MathQuest_${course(cid).name.replace(/ /g,'')}_progress_${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
   const gridHTML=(cid,rows)=>{const G=gridCols(cid);
@@ -172,25 +194,38 @@ async function studentsPage(){
       <tr>${G.les.map(c=>`<th class="sl" style="--mc:${c.color}" title="${esc(c.title)}">${c.head}</th>`).join('')}${G.ex.map(c=>`<th class="sl" title="${esc(c.title)}">${c.head}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(s=>`<tr><th class="sn" title="${esc(s.username||'')} · last active ${when(s.last)}">${esc(s.name)}</th><td class="num">${s.solved||0}</td><td class="num">${nm(s)}</td>
         ${G.les.map(c=>{const v=(s.t||{})[c.k]||0,ms=(s.m||{})[c.k];return `<td class="${heat(v)}${ms?' ms':''}" title="${esc(s.name)} · ${esc(c.title)}: ${v} correct${ms?', mastered '+ms:''}">${v||''}${ms?'<i>✓</i>':''}</td>`}).join('')}
-        ${G.ex.map(c=>{const v=(s.t||{})[c.k]||0;return `<td class="${heat(v)}" title="${esc(s.name)} · ${esc(c.title)}: ${v} correct">${v||''}</td>`}).join('')}</tr>`).join('')}</tbody>
+        ${G.ex.map(c=>resCell(s,c)).join('')}</tr>`).join('')}</tbody>
       <tfoot><tr><th class="sn">Class</th><td class="num">${rows.reduce((a,s)=>a+(s.solved||0),0)}</td><td></td>${foot}${G.ex.map(()=>'<td></td>').join('')}</tr></tfoot></table></div>
-      <p class="note">Number = correct answers in that topic · <b>✓</b> = passed the topic check on the 🌳 Topic map · Class row: how many students practised the topic, ✓ how many mastered it. Hover a cell for details.</p>`};
+      <p class="note">Number = correct answers in that topic · Tests: the best result in % · <b>✓</b> = passed the topic check on the 🌳 Topic map · Class row: how many students practised the topic, ✓ how many mastered it. Hover a cell for details.</p>`};
+  // one year: a row per student, a column per test with the best result in %, and averages
+  const resultsHTML=(cid,rows)=>{const ex=gridCols(cid).ex;
+    if(!rows.length)return `<p class="note">No ${course(cid).name} students yet.</p>`;
+    const mean=s=>avg(ex.map(c=>res(s,c.k)).filter(Boolean).map(r=>r.b));
+    return `<div class="sgridwrap"><table class="sgrid sres"><thead><tr><th class="sn">Student</th>${ex.map(c=>`<th title="${esc(c.title)}">${esc(c.title.replace(/ test$/,''))}</th>`).join('')}<th title="Average of the tests taken">Average</th></tr></thead>
+      <tbody>${rows.map(s=>{const m=mean(s);return `<tr><th class="sn" title="${esc(s.username||'')}">${esc(s.name)}</th>${ex.map(c=>{const r=res(s,c.k);return `<td class="${r?pc(r.b):''}" title="${resTip(s,c,r)}">${r?`<b>${r.b}%</b><small>${r.s}/${r.n}${r.a>1?` · ${r.a}×`:''}</small>`:'–'}</td>`}).join('')}<td class="${m==null?'':pc(m)}"><b>${m==null?'–':m+'%'}</b></td></tr>`}).join('')}</tbody>
+      <tfoot><tr><th class="sn">Class average</th>${ex.map(c=>{const a=rows.map(s=>res(s,c.k)).filter(Boolean),m=avg(a.map(r=>r.b));return `<td title="${a.length} of ${rows.length} students took it">${m==null?'–':`${m}%<small>${a.length} of ${rows.length}</small>`}</td>`}).join('')}<td>${(m=>m==null?'–':m+'%')(avg(rows.map(mean).filter(v=>v!=null)))}</td></tr></tfoot></table></div>
+      <p class="note">Best result of each student in each test taken online, in %. Under it: that score, and the number of attempts when more than one. Average = the mean of the tests the student has taken. Green 70 % or more, amber 50–69 %, red below 50 %. Hover for the last result and its date. Tests taken before this was added are not included.</p>`};
+  const rcsv=(cid,rows)=>{const ex=gridCols(cid).ex,q=v=>`"${String(v).replace(/"/g,'""')}"`;
+    const lines=[['Name','Username',...ex.flatMap(c=>[c.title+' best %',c.title+' attempts']),'Average %'].map(q).join(',')];
+    rows.forEach(s=>{const b=ex.map(c=>res(s,c.k));lines.push([s.name,s.username||'',...b.flatMap(r=>r?[r.b,r.a]:['','']),avg(b.filter(Boolean).map(r=>r.b))??''].map(q).join(','))});
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv'}));
+    a.download=`MathQuest_${course(cid).name.replace(/ /g,'')}_test_results_${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
   const draw=()=>{
-    const gy=view==='grid'?(year==='all'?COURSE_IDS[0]:year):year;
+    const gy=view!=='list'?(year==='all'?COURSE_IDS[0]:year):year;
     const rows=sorted(list.filter(s=>gy==='all'||s.year===gy));
     app.innerHTML=`<h1>Students</h1>
-      <div class="tabs"><a href="#/students" data-v="list" class="${view==='list'?'on':''}">List</a><a href="#/students" data-v="grid" class="${view==='grid'?'on':''}">Progress grid</a></div>
-      <div class="row"><label>Year <select id="sy">${view==='grid'?'':'<option value="all">All</option>'}${COURSE_IDS.map(c=>`<option value="${c}" ${gy===c?'selected':''}>${course(c).name}</option>`).join('')}</select></label>
+      <div class="tabs"><a href="#/students" data-v="list" class="${view==='list'?'on':''}">List</a><a href="#/students" data-v="grid" class="${view==='grid'?'on':''}">Progress grid</a><a href="#/students" data-v="results" class="${view==='results'?'on':''}">Test results</a></div>
+      <div class="row"><label>Year <select id="sy">${view!=='list'?'':'<option value="all">All</option>'}${COURSE_IDS.map(c=>`<option value="${c}" ${gy===c?'selected':''}>${course(c).name}</option>`).join('')}</select></label>
       <label>Sort <select id="ss"><option value="solved">Most solved</option><option value="name" ${sort==='name'?'selected':''}>Name</option></select></label><span class="sp"></span>
-      <span class="note">${rows.length} students · ${rows.reduce((s,x)=>s+(x.solved||0),0)} problems solved</span>${view==='grid'&&rows.length?' <button class="ghost" id="scsv">⬇ CSV</button>':''}</div>
-      ${view==='grid'?gridHTML(gy,rows):`<table class="stable"><thead><tr><th>Name</th><th>Username</th><th>Year</th><th>Solved</th><th title="Topics passed on the topic map">Mastered</th><th>Last active</th><th></th></tr></thead><tbody>${rows.map(s=>`<tr data-id="${s.id}"><td><b>${esc(s.name)}</b></td><td>${esc(s.username||'')}</td>
+      <span class="note">${rows.length} students · ${rows.reduce((s,x)=>s+(x.solved||0),0)} problems solved</span>${view!=='list'&&rows.length?' <button class="ghost" id="scsv">⬇ CSV</button>':''}</div>
+      ${view==='results'?resultsHTML(gy,rows):view==='grid'?gridHTML(gy,rows):`<table class="stable"><thead><tr><th>Name</th><th>Username</th><th>Year</th><th>Solved</th><th title="Topics passed on the topic map">Mastered</th><th>Last active</th><th></th></tr></thead><tbody>${rows.map(s=>`<tr data-id="${s.id}"><td><b>${esc(s.name)}</b></td><td>${esc(s.username||'')}</td>
         <td><select data-year>${COURSE_IDS.map(c=>`<option value="${c}" ${s.year===c?'selected':''}>${course(c).name}</option>`).join('')}</select></td><td class="num">${s.solved||0}</td><td class="num">${nm(s)}</td><td>${when(s.last)}</td>
         <td><button class="linkbtn" data-more>Topics</button> · <button class="linkbtn" data-del>Remove</button></td></tr>
-        <tr class="smore" hidden><td colspan="7">${Object.entries(s.t||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="schip${(s.m||{})[k]?' ms':''}">${esc(label(k))} <b>${v}</b>${(s.m||{})[k]?' ✓':''}</span>`).join('')||'No problems solved yet.'}</td></tr>`).join('')}</tbody></table>
+        <tr class="smore" hidden><td colspan="7">${Object.entries(s.t||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="schip${(s.m||{})[k]?' ms':''}">${esc(label(k))} <b>${v}</b>${(s.m||{})[k]?' ✓':''}${res(s,k)?` · best ${res(s,k).b}%`:''}</span>`).join('')||'No problems solved yet.'}</td></tr>`).join('')}</tbody></table>
       ${rows.length?'':'<p class="note">No students yet. Students register on the sign-in page with “New student”.</p>'}`}`;
     $$('.tabs a[data-v]').forEach(a=>a.onclick=e=>{e.preventDefault();view=a.dataset.v;localStorage.setItem('maths.sview',view);draw()});
     $('#sy').onchange=e=>{year=e.target.value;localStorage.setItem('maths.syear',year);draw()};$('#ss').onchange=e=>{sort=e.target.value;draw()};
-    const cb=$('#scsv');if(cb)cb.onclick=()=>csv(gy,rows);
+    const cb=$('#scsv');if(cb)cb.onclick=()=>(view==='results'?rcsv:csv)(gy,rows);
     $$('.stable tr[data-id]').forEach(tr=>{const s=list.find(x=>x.id===tr.dataset.id);
       $('[data-more]',tr).onclick=()=>{tr.nextElementSibling.hidden=!tr.nextElementSibling.hidden};
       $('[data-year]',tr).onchange=async e=>{const y=e.target.value;try{await AUTH.db.collection('users').doc(s.id).update({year:y});s.year=y}catch(err){alert('Could not change the year: '+err.message);e.target.value=s.year}};
