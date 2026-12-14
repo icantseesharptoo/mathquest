@@ -351,28 +351,66 @@ function hwPad(host,n){
     add(s){strokes.push(s);draw()}};
 }
 
+// ---------- hints ----------
+// a model step as a hint: what to do, with its result hidden ("Subtract x: 2x + 5 = …")
+function stepHint(h){
+  const t=stepPlain(h).replace(/\((\w+)\)\/\((\w+)\)/g,'$1/$2').replace(/\^\(2\)/g,'²').replace(/\^\(3\)/g,'³').replace(/\^\((-?\w+)\)/g,'^$1').replace(/\s+/g,' ').trim(),i=t.lastIndexOf('=');
+  if(i>0)return t.slice(0,i+1)+' …';
+  if(t.includes(':'))return t.slice(0,t.indexOf(':')+1)+' …';
+  if(/[A-Za-z]{3,}/.test(t))return t;
+  const m=t.match(/\d+(?:\.\d+)?(?!.*\d)/),q=m?(t.slice(0,m.index)+'…'+t.slice(m.index+m[0].length)).trim():t;
+  return /^[−-]?…\s*\S{0,3}$/.test(q)?'Work out the value from the line above.':'Next: '+q;
+}
+// the hint for line k: the next model step after the steps already shown above it (or the k-th step before checking)
+function lineHint(p,k,res){
+  const n=p.steps.length,fin=p.label&&p.label!=='Answer ='?`Last line: write the answer, ${p.label.trim()} …${p.unit?' '+p.unit.trim():''}`:'Last line: write the answer.';
+  let j=k;
+  if(res){
+    const x=res.lines[k];
+    if(x&&x.status==='carry'){const m=/line (\d+)/.exec(x.msg);return `Fix line ${m?m[1]:'above'} first: this line follows from it.`}
+    const before=res.steps.filter(s=>s.line>=0&&s.line<k).pop();j=before?before.i+1:0;
+    if(x&&(x.status==='ok'||x.status==='info')){const here=res.steps.find(s=>s.line===k);if(here)j=here.i+1}
+    if(x&&x.status==='ok'&&k===res.answer.line&&res.answer.ok)return 'Well done: this is the answer.';
+  }
+  return j<n?stepHint(p.steps[j]):fin;
+}
+
+// ---------- full screen (button, or F) ----------
+document.addEventListener('keydown',e=>{
+  if((e.key!=='f'&&e.key!=='F')||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.target.isContentEditable)return;
+  const w=$('.wrfs');if(!w||$('#deck'))return;e.preventDefault();wrFull(w);
+});
+document.addEventListener('fullscreenchange',()=>{const b=$('.wrfull');if(b)b.textContent=document.fullscreenElement?'✕ Exit full screen':'⛶ Full screen'});
+function wrFull(w){if(document.fullscreenElement)document.exitFullscreen();else if(w.requestFullscreen)w.requestFullscreen().catch(()=>{})}
+
 // ---------- the ✍️ Write tab ----------
 function writeTab(cid,l){
   const body=$('#tabBody'),skills=writeSkills(l);
   if(!skills.length){body.innerHTML='<p class="note">This topic has no questions to write out by hand. Try <b>Practice</b>.</p>';return}
   let skill=skills[0],lv=1,p,pad,last=null;
   const name=(s,i)=>l.makeup&&window.MAKEUP_SKILLS&&MAKEUP_SKILLS[s]?MAKEUP_SKILLS[s][0]:`Type ${l.skills.indexOf(s)+1}`;
-  body.innerHTML=`<div class="row wrbar">${skills.length>1?`<select class="wrsk" aria-label="Question type">${skills.map((s,i)=>`<option value="${s}">${name(s,i)}</option>`).join('')}</select>`:''}
+  body.innerHTML=`<div class="wrfs"><div class="row wrbar">${skills.length>1?`<select class="wrsk" aria-label="Question type">${skills.map((s,i)=>`<option value="${s}">${name(s,i)}</option>`).join('')}</select>`:''}
       <select class="wrlv" aria-label="Level"><option value="0">Easy</option><option value="1" selected>Medium</option><option value="2">Hard</option></select>
-      <button class="btn alt wrnew">New question</button><span class="sp"></span><span class="note">Write <b>one step on each line</b>, then press <b>Check</b>.</span></div>
+      <button class="btn alt wrnew">New question</button><button class="btn alt wrfull" title="Full screen (F)">⛶ Full screen</button><span class="sp"></span><span class="note">Write <b>one step on each line</b> (💡 gives a hint for the line), then press <b>Check</b>.</span></div>
     <div class="q wrq"></div>
     <div class="wrtools row"><button class="wrtool on" data-t="pen">✏️ Pen</button><button class="wrtool" data-t="erase">🧽 Eraser</button><button class="btn alt wrundo">↶ Undo</button><button class="btn alt wrclear">Clear</button><button class="btn alt wradd">+ Line</button><span class="sp"></span><button class="btn wrcheck">Check my working ✔</button></div>
-    <div class="wrpad"></div><div class="wrstat note" aria-live="polite"></div><div class="wrres"></div>`;
+    <div class="wrpad"></div><div class="wrstat note" aria-live="polite"></div><div class="wrres"></div></div>`;
   pad=hwPad($('.wrpad',body),6);$('.wrpad',body).onchange=()=>{$('.wrstat',body).textContent=''};
+  // a 💡 button at the end of every line; its hint shows in a bubble on that line (click again to hide)
+  const hl=document.createElement('div');hl.className='wrhints';$('.wrpad',body).appendChild(hl);
+  const hints=()=>{hl.innerHTML=Array.from({length:pad.n},(_,i)=>`<button class="wrhb" data-i="${i}" style="top:${i*pad.LH+pad.LH/2-17}px" title="Hint for line ${i+1}" aria-label="Hint for line ${i+1}">💡</button>`).join('');
+    $$('.wrhb',hl).forEach(b=>b.onclick=()=>{const i=+b.dataset.i,old=$(`.wrbub[data-i="${i}"]`,hl);if(old){old.remove();b.classList.remove('on');return}
+      hl.insertAdjacentHTML('beforeend',`<div class="wrbub" data-i="${i}" style="top:${i*pad.LH+8}px">${esc(lineHint(p,i,last&&last.r))}</div>`);b.classList.add('on')})};
+  $('.wrfull',body).onclick=()=>wrFull($('.wrfs',body));
   const put=q=>{p=q;
     $('.wrq',body).innerHTML=`<div class="qh"><span class="qn">Write out the working</span><span class="lv">${p.level}</span></div><div class="qt">${p.text||''}</div>${p.eq?`<div class="eq">${p.eq}</div>`:''}${p.svg||''}<div class="note">Give the answer as ${esc(p.label&&p.label!=='Answer ='?p.label.replace(/\s*=\s*$/,' = …'):'a number')}${p.unit?` (${esc(p.unit.trim())})`:''} on the last line.</div>`;
-    pad.clear();$('.wrres',body).innerHTML='';$('.wrstat',body).textContent='';last=null;
+    pad.clear();$('.wrres',body).innerHTML='';$('.wrstat',body).textContent='';last=null;hints();
   };
   const fresh=()=>{let q;for(let t=0;t<20;t++){q=makeProblem(skill,mkR(rndSeed()),lv);if(writeOK(q))break}put(q)};
   if($('.wrsk',body))$('.wrsk',body).onchange=e=>{skill=e.target.value;fresh()};
   $('.wrlv',body).onchange=e=>{lv=+e.target.value;fresh()};$('.wrnew',body).onclick=fresh;
   $$('.wrtool',body).forEach(b=>b.onclick=()=>{$$('.wrtool',body).forEach(x=>x.classList.toggle('on',x===b));pad.tool(b.dataset.t)});
-  $('.wrundo',body).onclick=()=>pad.undo();$('.wrclear',body).onclick=()=>{pad.clear();$('.wrres',body).innerHTML=''};$('.wradd',body).onclick=()=>pad.addLine();
+  $('.wrundo',body).onclick=()=>pad.undo();$('.wrclear',body).onclick=()=>{pad.clear();$('.wrres',body).innerHTML=''};$('.wradd',body).onclick=()=>{pad.addLine();hints()};
   const stat=t=>{$('.wrstat',body).textContent=t};
   // the results: what was read (it can be changed), a mark for each line, the answer and the model solution
   function show(texts,warn){
@@ -382,12 +420,14 @@ function writeTab(cid,l){
     $('.wrres',body).innerHTML=(warn||'')+`<div class="q wrsum ${r.answer.ok&&r.first<0?'good':r.answer.ok?'mid':'badv'}">
         <div class="big">${r.answer.ok?(r.first<0?'✅ Right answer, and every line checks out.':'✅ Right answer, but a line has a mistake.'):r.first>=0?`❌ The first mistake is on line ${r.first+1}.`:'❌ The answer is not right yet.'}</div>
         <p>Answer: ${r.answer.ok?'<b>correct</b>':r.answer.val===null?'no answer found on the last line':`<b>${mathShow(r.answer.val)}</b> is not right`}. You showed <b>${shown} of ${r.steps.length}</b> steps of the model solution.</p></div>
-      <div class="wrgrid"><div><h3>Your working</h3><table class="wrtab"><tbody>${used.map(i=>{const x=r.lines[i];return `<tr class="wr-${x.status}"><td class="wrn">${i+1}</td><td><input class="wrtxt" data-i="${i}" value="${esc(texts[i])}" aria-label="Line ${i+1} as read"></td><td class="wri">${icon[x.status]||''}</td><td class="wrm">${esc(x.msg||(x.status==='ok'?'Correct.':x.status==='info'?'Not checked.':''))}</td></tr>`}).join('')}</tbody></table>
+      <div class="wrgrid"><div><h3>Your working</h3><table class="wrtab"><tbody>${used.map(i=>{const x=r.lines[i];return `<tr class="wr-${x.status}"><td class="wrn">${i+1}</td><td><input class="wrtxt" data-i="${i}" value="${esc(texts[i])}" aria-label="Line ${i+1} as read"></td><td class="wri">${icon[x.status]||''}</td><td class="wrm">${esc(x.msg||(x.status==='ok'?'Correct.':x.status==='info'?'Not checked.':''))} <button class="linkbtn wrhint" data-i="${i}">💡 Hint</button><span class="wrhtxt" hidden>${esc(lineHint(p,i,r))}</span></td></tr>`}).join('')}</tbody></table>
         <p class="note">This is what the reader saw. If it misread a line, correct it in the box and press <button class="btn alt wrre">Check again</button></p></div>
         <div><h3>Model solution</h3><ol class="wrsteps">${r.steps.map(s=>`<li class="${s.line>=0?'got':'miss'}">${s.html} <span class="wrwhere">${s.line>=0?`✓ line ${s.line+1}`:'○ not shown'}</span></li>`).join('')}<li class="final">Answer: <b>${ansText(p)}</b></li></ol>
         <p class="note">Steps you did in your head are fine; a ✓ shows where your working matches.</p></div></div>`;
     $('.wrre',body).onclick=()=>{const t=texts.slice();$$('.wrtxt',body).forEach(x=>t[+x.dataset.i]=x.value);show(t)};
     $$('.wrtxt',body).forEach(x=>x.onkeydown=e=>{if(e.key==='Enter')$('.wrre',body).click()});
+    $$('.wrhint',body).forEach(b=>b.onclick=()=>{const t=b.nextElementSibling;t.hidden=!t.hidden});
+    hints();   // the pad's hints now follow the checked working
   }
   $('.wrcheck',body).onclick=async()=>{
     const bands=pad.bands();if(!bands.some(b=>b.length)){stat('Write your working first: one step on each line.');return}

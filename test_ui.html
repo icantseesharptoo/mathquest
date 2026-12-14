@@ -370,11 +370,19 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    const R=pad.getBoundingClientRect(),pe=(t,x,y)=>pad.dispatchEvent(new PointerEvent(t,{pointerId:7,bubbles:true,clientX:R.left+x,clientY:R.top+y,button:0,pointerType:'pen'}));
    for(let i=0;i<4;i++){pe('pointerdown',80,i*96+40);pe('pointermove',140,i*96+52);pe('pointermove',220,i*96+46);pe('pointerup',220,i*96+46)}
    const bands=WRITE.pad().bands().map(b=>b.length).join('');
+   // 💡 on the pad before checking: line 1 gets the first model step with its result hidden
+   const hb=()=>[...document.querySelectorAll('.wrhints .wrhb')],bub=i=>(document.querySelector(`.wrbub[data-i="${i}"]`)||{}).textContent;
+   hb()[0].click();const h0=bub(0),nb=hb().length,fsb=!!document.querySelector('.wrfull');hb()[0].click();if(bub(0))fail('hint bubble closes');
    const read=['3 x + 5 = x + 2 5','2 x + 5 = 2 5','2 x = 3 0','x = 1 5'],R0=window.htrRead,L0=window.htrLoad;let seen=null;
    window.htrLoad=async()=>{};window.htrRead=async(img,letters)=>{seen=[img.width,img.height,[...letters].sort().join('')];return read.shift()};
    document.querySelector('.wrcheck').click();await wait(120);
    const rows=()=>[...document.querySelectorAll('.wrtab tr')].map(r=>r.className.replace('wr-','')).join(' '),sum=()=>document.querySelector('.wrsum').textContent,got=()=>document.querySelectorAll('.wrsteps li.got').length;
    const r1=rows(),s1=sum(),g1=got();
+   // hints after checking: in the table (shown on click) and on the pad, both following the checked working
+   const hts=[...document.querySelectorAll('.wrhtxt')].map(x=>x.textContent);document.querySelectorAll('.wrhint')[2].click();const shownHint=!document.querySelectorAll('.wrhtxt')[2].hidden;
+   hb()[3].click();const h3=bub(3);
+   log(`write hints: before "${h0}" (${nb} buttons, full screen button ${fsb}), after: line 3 "${hts[2]}", line 4 "${hts[3]}", pad line 4 "${h3}"`);
+   if(h0!=='Subtract x: 2x + 5 = …'||nb!==6||!fsb||hts[2]!=='2x = …'||!/Fix line 3 first/.test(hts[3])||!shownHint||h3!==hts[3])fail('write hints');
    const ins=[...document.querySelectorAll('.wrtxt')];ins[2].value='2x = 20';ins[3].value='x = 10';document.querySelector('.wrre').click();await wait(30);
    const r2=rows(),s2=sum(),g2=got();window.htrRead=R0;window.htrLoad=L0;
    log(`write tab: lines drawn ${bands}, reader saw ${seen}, first check "${r1}" ${g1}/3 steps "${s1.slice(0,48)}", after corrections "${r2}" ${g2}/3 "${s2.slice(0,50)}"`);

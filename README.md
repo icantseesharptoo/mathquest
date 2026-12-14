@@ -67,6 +67,10 @@ Interactive maths lessons for Year 8 and Year 10. Open `index.html` in Chrome or
   - names the **first mistake** and says whether the **answer** on the last line is right;
   - shows the **model solution** next to the working, with ✓ *line 2* where the student's working matches a step and ○ where a step was skipped (steps done in the head are fine).
 
+  **Hints for each line.** Every line of the pad has a 💡 button. It shows a hint in a bubble on that line: the matching step of the model solution with its result hidden (“Subtract x: 2x + 5 = …”, “4 × 9 = …”, “Last line: write the answer, x = …”); click again to hide it. After a check, the hints follow the student's own working: after a mistake the hint is the step that should come next, and a line that follows from a mistake says “Fix line 3 first”. Each checked line also has a *💡 Hint* in the results table.
+
+  **Full screen.** *⛶ Full screen* (or the **F** key) shows the question, the pad and the results on the whole screen, for an interactive panel; the same button or Esc goes back.
+
   The reader shows what it read in a box for each line; if it misread something, correct it there and press *Check again*. It can check sums, equations in one letter (also quadratics, trigonometry and rounded answers), expanding and factorising (both sides must be equal for every value), percentages as labels (60% = 72) and unit conversions (50 miles = 80 km).
 
   The handwriting model is [Pix2Text-MFR 1.5](https://huggingface.co/breezedeus/pix2text-mfr-1.5) (MIT licence), made smaller (8-bit, 31 MB, in `models/mfr`). It runs **in the browser** with [onnxruntime-web](https://onnxruntime.ai): the writing never leaves the computer. The first check downloads it (31 MB, with a progress bar) and the browser keeps it. It reads one line in about a second. It may only write the letters that the question uses, so a 5 that looks like an *s* is read as 5. Without the internet the first time, the working can be typed in boxes instead. Opened from a file (not GitHub Pages), it loads the model from the GitHub Pages copy.
