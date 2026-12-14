@@ -189,8 +189,10 @@ function problemKnowns(p){
 function stepKeys(p){
   // words (and short ones like "of", "cm"), but not sin/cos/tan or letters next to numbers (4ac, ½ab)
   const out=[],W=/(?<![A-Za-z])(?!(?:sin|cos|tan)(?![A-Za-z]))(?:[A-Za-z]{3,}|(?:is|of|to|by|on|in|at|be|it|as|an|up|if|no|we|cm|mm|km|kg|ml|ha)(?![A-Za-z]))/g;let last=null;
+  let prevT='';
   p.steps.forEach((h,i)=>{
-    let t=stepPlain(h);if(t.includes(':'))t=t.slice(t.lastIndexOf(':')+1);
+    let t=stepPlain(h);const same=t.replace(/\s+/g,'')===prevT;prevT=t.replace(/\s+/g,'');if(same)return;   // a step repeated as the answer (x = 1, x = 1)
+    if(t.includes(':'))t=t.slice(t.lastIndexOf(':')+1);
     t=t.replace(/(?<![A-Za-z])(?:or|and|so|then)(?![A-Za-z])/g,',')
       .replace(/(^|[,;])([^=,;+*\/×÷−<>]*?[A-Za-z]{3,}[^=,;+*\/×÷−<>]*?)=/g,(m,a,lab)=>/sin|cos|tan/.test(lab)?m:a);   // a label: "1 part = …", "Mean of 8A = …"
     const wordy=/[A-Za-z]{3,}/.test(t.replace(/sin|cos|tan/g,''));                                // a sentence: only its equations count
@@ -308,8 +310,8 @@ function writeSkills(l){return l.skills.filter(s=>{try{return [3,7].some(k=>writ
 
 // ---------- the ruled writing pad ----------
 function hwPad(host,n){
-  const cv=document.createElement('canvas'),ctx=cv.getContext('2d'),LH=96,M=46;host.appendChild(cv);
-  let N=n,strokes=[],tool='pen',marks=[];const live=new Map();
+  const cv=document.createElement('canvas'),ctx=cv.getContext('2d'),LH=130,M=46;host.appendChild(cv);
+  let N=n,strokes=[],tool='pen',marks=[],ghosts=[];const live=new Map();
   const W=()=>host.clientWidth||800;
   function size(){const r=window.devicePixelRatio||1;cv.width=W()*r;cv.height=N*LH*r;cv.style.width=W()+'px';cv.style.height=N*LH+'px';ctx.setTransform(r,0,0,r,0,0);draw()}
   function draw(){
@@ -321,6 +323,12 @@ function hwPad(host,n){
       ctx.fillStyle=col;ctx.beginPath();ctx.arc(22,y+LH/2,13,0,7);ctx.fill();
       ctx.fillStyle='#fff';ctx.font='bold 14px Segoe UI,Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(mk==='ok'?'✓':mk==='bad'?'✗':String(i+1),22,y+LH/2+1)}
     ctx.strokeStyle='#fca5a5';ctx.beginPath();ctx.moveTo(M-.5,0);ctx.lineTo(M-.5,N*LH);ctx.stroke();
+    // a faint example on every empty line (a question of the same type with other numbers); it goes once the line is written on
+    const used=new Set(strokes.map(band));ctx.textAlign='left';ctx.textBaseline='alphabetic';
+    for(let i=0;i<N;i++)if(ghosts[i]&&!used.has(i)){const y=i*LH+LH-30;
+      ctx.fillStyle='rgba(100,116,139,.55)';ctx.font='italic 13px Segoe UI,Arial';ctx.fillText('e.g.',M+12,y);
+      ctx.fillStyle='rgba(100,116,139,.3)';ctx.font='34px "Segoe Print","Ink Free","Comic Sans MS",cursive';
+      let t=ghosts[i];while(t.length>4&&ctx.measureText(t).width>w-M-120)t=t.slice(0,-2);if(t!==ghosts[i])t=t.slice(0,-1)+'…';ctx.fillText(t,M+46,y)}
     ctx.strokeStyle='#111827';ctx.lineCap=ctx.lineJoin='round';
     for(const s of strokes){ctx.lineWidth=s.w;ctx.beginPath();s.pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));if(s.pts.length===1)ctx.lineTo(s.pts[0][0]+.1,s.pts[0][1]);ctx.stroke()}
   }
@@ -338,8 +346,8 @@ function hwPad(host,n){
   const end=e=>live.delete(e.pointerId);cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
   cv.addEventListener('contextmenu',e=>e.preventDefault());
   const ro=window.ResizeObserver?new ResizeObserver(()=>{if(Math.abs(parseFloat(cv.style.width)-W())>1)size()}):null;if(ro)ro.observe(host);
+  function band(s){return Math.max(0,Math.min(N-1,Math.floor(s.pts.reduce((t,p)=>t+p[1],0)/s.pts.length/LH)))}
   size();
-  const band=s=>Math.max(0,Math.min(N-1,Math.floor(s.pts.reduce((t,p)=>t+p[1],0)/s.pts.length/LH)));
   return {cv,LH,M,
     bands(){const b=Array.from({length:N},()=>[]);strokes.forEach(s=>b[band(s)].push(s));return b},
     get n(){return N},get strokes(){return strokes},
@@ -347,6 +355,8 @@ function hwPad(host,n){
     undo(){strokes.pop();marks=[];draw()},
     clear(){strokes=[];marks=[];draw()},
     addLine(){N++;size()},
+    lines(n){N=Math.max(1,n);size()},
+    ghosts(a){ghosts=a||[];draw()},get ghostList(){return ghosts},
     marks(m){marks=m||[];draw()},
     add(s){strokes.push(s);draw()}};
 }
@@ -364,7 +374,7 @@ function stepHint(h){
 // the hint for line k: the next model step after the steps already shown above it (or the k-th step before checking)
 function lineHint(p,k,res){
   const n=p.steps.length,fin=p.label&&p.label!=='Answer ='?`Last line: write the answer, ${p.label.trim()} …${p.unit?' '+p.unit.trim():''}`:'Last line: write the answer.';
-  let j=k;
+  const ks=stepKeys(p);let j=k<ks.length?ks[k].i:n;   // before a check: line k is the k-th step that has maths
   if(res){
     const x=res.lines[k];
     if(x&&x.status==='carry'){const m=/line (\d+)/.exec(x.msg);return `Fix line ${m?m[1]:'above'} first: this line follows from it.`}
@@ -373,6 +383,23 @@ function lineHint(p,k,res){
     if(x&&x.status==='ok'&&k===res.answer.line&&res.answer.ok)return 'Well done: this is the answer.';
   }
   return j<n?stepHint(p.steps[j]):fin;
+}
+
+// ---------- lines and faint examples ----------
+// how many lines the working needs: one for each step with maths, and one for the answer if the last step does not give it
+function linesNeeded(p){
+  const ks=stepKeys(p),known=problemKnowns(p),k=ks[ks.length-1];let fin=false;
+  if(k){const g=k.keys[k.keys.length-1],s=g.sides[g.sides.length-1];fin=!freeVars([s],known).length&&mathClose(s.f(known),p.ans,s.dec,null)}
+  return Math.max(1,ks.length+(fin?0:1));
+}
+const ghostText=h=>{let t=stepPlain(h).replace(/\((\w+)\)\/\((\w+)\)/g,'$1/$2').replace(/\^\(2\)/g,'²').replace(/\^\(3\)/g,'³').replace(/\^\((-?\w+)\)/g,'^$1').replace(/\s+/g,' ').trim();
+  return t.replace(/^.*[A-Za-z][^:]*:\s+/,'').replace(/\s*\.$/,'').trim()};   // drop a prose label ("Brackets: 4"), not a time (5:50)
+// the working of another question of the same type (other numbers), one step for each line
+function exampleLines(p,n){
+  for(let t=0;t<40&&p.skill&&G[p.skill];t++){let e;try{e=makeProblem(p.skill,mkR(rndSeed()),p.lv)}catch(_){continue}
+    if(!writeOK(e)||e.ans===p.ans||linesNeeded(e)!==n)continue;
+    const a=stepKeys(e).map(x=>ghostText(x.html));if(a.length<n)a.push(ansText(e).replace(/<[^>]+>/g,''));return a}
+  return [];
 }
 
 // ---------- full screen (button, or F) ----------
@@ -404,7 +431,8 @@ function writeTab(cid,l){
   $('.wrfull',body).onclick=()=>wrFull($('.wrfs',body));
   const put=q=>{p=q;
     $('.wrq',body).innerHTML=`<div class="qh"><span class="qn">Write out the working</span><span class="lv">${p.level}</span></div><div class="qt">${p.text||''}</div>${p.eq?`<div class="eq">${p.eq}</div>`:''}${p.svg||''}<div class="note">Give the answer as ${esc(p.label&&p.label!=='Answer ='?p.label.replace(/\s*=\s*$/,' = …'):'a number')}${p.unit?` (${esc(p.unit.trim())})`:''} on the last line.</div>`;
-    pad.clear();$('.wrres',body).innerHTML='';$('.wrstat',body).textContent='';last=null;hints();
+    pad.clear();$('.wrres',body).innerHTML='';$('.wrstat',body).textContent='';last=null;
+    const n=linesNeeded(p),ex=exampleLines(p,n);pad.lines(n);pad.ghosts(ex.length?ex:Array.from({length:n},(_,i)=>lineHint(p,i,null).replace(/^Last line: write the answer,?\s*/,'')||'answer'));hints();
   };
   const fresh=()=>{let q;for(let t=0;t<20;t++){q=makeProblem(skill,mkR(rndSeed()),lv);if(writeOK(q))break}put(q)};
   if($('.wrsk',body))$('.wrsk',body).onchange=e=>{skill=e.target.value;fresh()};
