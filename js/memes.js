@@ -25,6 +25,11 @@ async function memeNext(){
   if(MEME_POOL.length)new Image().src=MEME_POOL[MEME_POOL.length-1].url;
   return m;
 }
+/* Teacher tool (Tools menu): the meme in a full-window overlay */
+function memeBreak(){
+  const o=openOverlay('memeov','<div class="ovbar"><b>😂 Meme break</b><span class="sp"></span><button class="btn" data-close>Close ✕</button></div><div class="memebody"></div>');
+  memeSlide($('.memebody',o));return o;
+}
 function memeSlide(h){
   h.classList.add('fill');
   h.innerHTML=`<div class="meme"><div class="memet"></div><div class="memeimg"></div><div class="row memebar"><a class="memesrc" target="_blank" rel="noopener noreferrer"></a><span class="sp"></span><label class="memeonly"><input type="checkbox"> Saved only</label><button class="btn alt memekeep"></button><button class="btn alt memehide" title="Never show this meme again">🚫 Hide</button><button class="btn memenew">Another meme</button></div></div>`;

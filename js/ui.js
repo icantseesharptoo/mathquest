@@ -15,10 +15,10 @@ applyTheme();
 $('#hdrTimer').innerHTML=timerHTML();
 let CUR=null;   // the topic being shown, for exit ticket and battle
 // seating plans, exit ticket and battle are for teachers (everyone when accounts are off)
-const classTools=()=>`${isTeacher()?`<button data-tool="exit" ${CUR?'':'disabled title="Open a topic first"'}>🎟 Exit ticket</button><button data-tool="battle" ${CUR?'':'disabled title="Open a topic first"'}>⚔️ Battle</button><button data-tool="noise">🔊 Noise detector</button>`:''}<button data-tool="board">🖊 Whiteboard</button><button data-tool="nf">🔢 Number facts</button><button data-tool="map">🌳 Topic map</button><button data-tool="shorts">▶ Shorts</button>${isTeacher()?COURSE_IDS.map(c=>`<button data-tool="seat" data-cid="${c}">🪑 ${course(c).name} seats</button>`).join(''):''}<hr>`;
+const classTools=()=>`${isTeacher()?`<button data-tool="exit" ${CUR?'':'disabled title="Open a topic first"'}>🎟 Exit ticket</button><button data-tool="battle" ${CUR?'':'disabled title="Open a topic first"'}>⚔️ Battle</button><button data-tool="noise">🔊 Noise detector</button><button data-tool="meme">😂 Meme break</button>`:''}<button data-tool="board">🖊 Whiteboard</button><button data-tool="nf">🔢 Number facts</button><button data-tool="map">🌳 Topic map</button><button data-tool="shorts">▶ Shorts</button>${isTeacher()?COURSE_IDS.map(c=>`<button data-tool="seat" data-cid="${c}">🪑 ${course(c).name} seats</button>`).join(''):''}<hr>`;
 const refreshTools=()=>{$('#toolsMenu').innerHTML=classTools()+toolLinks()};refreshTools();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b||b.disabled)return;const d=b.closest('details');if(d)d.open=false;
-  if(b.dataset.tool==='board')whiteboard();else if(b.dataset.tool==='shorts')shortsToggle();else if(b.dataset.tool==='map')topicMap();else if(b.dataset.tool==='nf')numberFacts();else if(b.dataset.tool==='seat'&&isTeacher())seating(b.dataset.cid);else if(!isTeacher())return;else if(b.dataset.tool==='noise')noiseDetector();else if(CUR&&b.dataset.tool==='exit')exitTicket(CUR.cid,CUR.l);else if(CUR&&b.dataset.tool==='battle')battle(CUR.cid,CUR.l)});
+  if(b.dataset.tool==='board')whiteboard();else if(b.dataset.tool==='shorts')shortsToggle();else if(b.dataset.tool==='map')topicMap();else if(b.dataset.tool==='nf')numberFacts();else if(b.dataset.tool==='seat'&&isTeacher())seating(b.dataset.cid);else if(!isTeacher())return;else if(b.dataset.tool==='noise')noiseDetector();else if(b.dataset.tool==='meme')memeBreak();else if(CUR&&b.dataset.tool==='exit')exitTicket(CUR.cid,CUR.l);else if(CUR&&b.dataset.tool==='battle')battle(CUR.cid,CUR.l)});
 window.onLessonWarn=()=>CUR?`<button data-tool="exit" class="btn">Open exit ticket</button>`:'';
 
 // ---------- on-screen keypad for typed answers ----------
@@ -226,7 +226,6 @@ function slides(cid,l){
     ...(l.makeup?MAKEUP_FIXES.map(f=>({name:'Spot the mistake',mount:h=>fixSlide(h,f)})):[]),
     ...ex.map((e,i)=>({name:`Example ${i+1}`,mount:h=>exampleSlide(h,cid,l,e)})),
     {name:'Stix story',mount:h=>stixSlide(h,cid,l)},
-    {name:'Meme break',mount:h=>memeSlide(h)},
     {name:'Random problem',mount:h=>wheelSlide(h,cid,l)},
     {name:'Check',mount:h=>{
       const ps=lessonProblems(cid,l,3,rndSeed(),[0,1,2]);h.innerHTML='<div class="big">Check your understanding</div><div id="ck"></div>';

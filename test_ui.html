@@ -362,11 +362,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   log('fun videos: '+document.querySelectorAll('#stage .fv').length+' · fact: '+document.querySelector('.whyc.fact p').textContent.slice(0,60)+'…');
   let noX=0;for(const cid of COURSE_IDS)for(const l of allLessons(cid)){const x=extrasFor(cid,l);if(!x||!x.fact||!x.use)fail('no extras '+cid+' '+l.title);else if(!x.videos.length)noX++}
   log('topics without fun videos: '+noX);
-  // meme slide (mocked API), seating plan
-  {location.hash='#/y8/l/2/slides';await wait(40);while(document.getElementById('dn').textContent!=='Meme break')document.getElementById('nt').click();await wait(80);
-   const h=DECK.h,im=()=>h.querySelector('.memeimg img');if(!im())fail('meme not shown');if(BADMEME.some(b=>MEME_POOL.some(m=>m.url.includes(b))))fail('unsuitable meme in pool');
+  // meme break tool (mocked API), seating plan
+  {location.hash='#/y8/l/2/slides';await wait(40);for(let i=0;i<30;i++){if(document.getElementById('dn').textContent==='Meme break')fail('meme still a slide');document.getElementById('nt').click()}
+   document.querySelector('#toolsMenu [data-tool=meme]').click();await wait(80);
+   const h=document.querySelector('.ovl.memeov');if(!h)fail('meme tool did not open');const im=()=>h.querySelector('.memeimg img');if(!im())fail('meme not shown');if(BADMEME.some(b=>MEME_POOL.some(m=>m.url.includes(b))))fail('unsuitable meme in pool');
    const u1=im().src;h.querySelector('.memehide').click();await wait(80);if(!im()||im().src===u1||!memeStore().hidden.length)fail('meme hide');
-   h.querySelector('.memekeep').click();const keptU=im().src;h.querySelector('.memeonly input').click();await wait(80);if(im().src!==keptU)fail('saved memes only');log('meme slide ok: '+h.querySelector('.memet').textContent);localStorage.removeItem('maths.memes')}
+   h.querySelector('.memekeep').click();const keptU=im().src;h.querySelector('.memeonly input').click();await wait(80);if(im().src!==keptU)fail('saved memes only');log('meme tool ok: '+h.querySelector('.memet').textContent);closeOverlay();localStorage.removeItem('maths.memes')}
   {seating('y8');let o=document.querySelector('.ovl.seats');const S=()=>[...o.querySelectorAll('.seat')];if(S().length!==20)fail('seats '+S().length);
    S()[0].click();let f=o.querySelector('form');f.nm.value='<b>Pi';f.requestSubmit();if(S()[0].querySelector('.seatname').textContent!=='<b>Pi')fail('alias escaped');
    o.querySelector('[data-k=list]').click();f=o.querySelector('form');f.tx.value='Sigma\nTau\nPhi';f.requestSubmit();if(classCount('y8')!==4||classCount('y10')!==0)fail('seat count');
