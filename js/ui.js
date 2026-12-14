@@ -110,10 +110,10 @@ function lessonPage(cid,n,tab,slide){
   if(!l){app.innerHTML='<h1>Not found</h1>';return}
   CUR={cid,l};refreshTools();const m=c.modules[l.week-1];
   app.innerHTML=`${crumbs(['Home','#/'],[c.name,`#/${cid}`],[l.makeup?m.title:`Module ${l.week}: ${m.title}`])}<h1>${l.title}</h1>
-    <div class="tabs"><a href="#/${cid}/l/${n}/slides" class="${tab==='slides'?'on':''}">Slides</a><a href="#/${cid}/l/${n}/practice" class="${tab==='practice'?'on':''}">Practice</a>${l.makeup?`<a href="#/exam/${cid}-m${l.week}">Follow-up quiz</a>`:''}<button class="learnbtn" id="learn"></button>${l.videos||extrasFor(cid,l)?`<a href="#/${cid}/l/${n}/videos" class="${tab==='videos'?'on':''}">Videos${l.videos?` (${l.videos.length})`:''}</a>`:''}<span class="sp"></span>
+    <div class="tabs"><a href="#/${cid}/l/${n}/slides" class="${tab==='slides'?'on':''}">Slides</a><a href="#/${cid}/l/${n}/practice" class="${tab==='practice'?'on':''}">Practice</a><a href="#/${cid}/l/${n}/write" class="${tab==='write'?'on':''}" title="Write the working by hand; it is read and checked line by line">✍️ Write</a>${l.makeup?`<a href="#/exam/${cid}-m${l.week}">Follow-up quiz</a>`:''}<button class="learnbtn" id="learn"></button>${l.videos||extrasFor(cid,l)?`<a href="#/${cid}/l/${n}/videos" class="${tab==='videos'?'on':''}">Videos${l.videos?` (${l.videos.length})`:''}</a>`:''}<span class="sp"></span>
     ${n>1?`<a href="#/${cid}/l/${n-1}/${tab}" class="pn">← Previous topic</a>`:''}${n<allLessons(cid).length?`<a href="#/${cid}/l/${n+1}/${tab}" class="pn">Next topic →</a>`:''}</div><div id="tabBody"></div>`;
   learnBtn(cid,n);
-  if(tab==='practice')practice(cid,l);else if(tab==='videos')videosTab(cid,l);else{slides(cid,l);if(slide)go(+slide)}
+  if(tab==='practice')practice(cid,l);else if(tab==='write')writeTab(cid,l);else if(tab==='videos')videosTab(cid,l);else{slides(cid,l);if(slide)go(+slide)}
   window.scrollTo(0,0);
 }
 
@@ -307,7 +307,7 @@ function route(){
   if(p[0]==='exams')return examsPage();
   if(p[0]==='exam')return examPage(p[1]);
   if(COURSE_IDS.includes(p[0])&&canSee(p[0])){
-    if(p[1]==='l')return lessonPage(p[0],+p[2],['practice','videos'].includes(p[3])?p[3]:'slides',p[4]);
+    if(p[1]==='l')return lessonPage(p[0],+p[2],['practice','videos','write'].includes(p[3])?p[3]:'slides',p[4]);
     return coursePage(p[0]);
   }
   home();

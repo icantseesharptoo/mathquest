@@ -4,7 +4,7 @@
 const DAY=new Date();DAY.setHours(0,0,0,0);let FAKE=DAY.getTime()+7*3600e3;window.LT_CLOCK=()=>FAKE;const at=(h,m,s=0)=>{FAKE=DAY.getTime()+((h*60+m)*60+s)*1000;ltTick()};</script>
 <script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="data/graph.js"></script><script src="data/makeup.js"></script>
 <script src="data/shorts.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/g_makeup.js"></script><script src="js/engine.js"></script><script src="js/auth.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script>
-<script src="js/shorts.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/stix.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/noise.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/ui.js"></script>
+<script src="js/shorts.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/stix.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/noise.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/htr.js"></script><script src="js/ui.js"></script>
 <script>
 const out=[],bad=[];const log=s=>out.push(s),fail=s=>{bad.push(s);out.push('FAIL '+s)};
 const fill=c=>{const p=c.p;if(p.mc){c.el.querySelector(`input[value="${p.ans}"]`).checked=true}else{c.el.querySelector('input[type=text]').value=p.ansStr?p.ansStr.split(' ')[0].replace(/−/g,'-'):String(p.ans)}};
@@ -362,6 +362,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   log('fun videos: '+document.querySelectorAll('#stage .fv').length+' · fact: '+document.querySelector('.whyc.fact p').textContent.slice(0,60)+'…');
   let noX=0;for(const cid of COURSE_IDS)for(const l of allLessons(cid)){const x=extrasFor(cid,l);if(!x||!x.fact||!x.use)fail('no extras '+cid+' '+l.title);else if(!x.videos.length)noX++}
   log('topics without fun videos: '+noX);
+  // ✍️ Write tab: draw one step per line (pointer events), a stand-in reader, a mark for each line, the first mistake,
+  // a line that follows from it, typed corrections and the model solution
+  {location.hash='#/y10/l/12/write';await wait(60);
+   const tab=document.querySelector('.tabs a[href$="/write"].on'),pad=document.querySelector('.wrpad canvas');if(!tab||!pad)fail('write tab');
+   WRITE.set({text:'Solve the equation.',eq:'3x + 5 = x + 25',ans:10,label:'x =',level:'medium',steps:['Subtract x: 2x + 5 = 25','2x = 20','x = 10']});
+   const R=pad.getBoundingClientRect(),pe=(t,x,y)=>pad.dispatchEvent(new PointerEvent(t,{pointerId:7,bubbles:true,clientX:R.left+x,clientY:R.top+y,button:0,pointerType:'pen'}));
+   for(let i=0;i<4;i++){pe('pointerdown',80,i*96+40);pe('pointermove',140,i*96+52);pe('pointermove',220,i*96+46);pe('pointerup',220,i*96+46)}
+   const bands=WRITE.pad().bands().map(b=>b.length).join('');
+   const read=['3 x + 5 = x + 2 5','2 x + 5 = 2 5','2 x = 3 0','x = 1 5'],R0=window.htrRead,L0=window.htrLoad;let seen=null;
+   window.htrLoad=async()=>{};window.htrRead=async(img,letters)=>{seen=[img.width,img.height,[...letters].sort().join('')];return read.shift()};
+   document.querySelector('.wrcheck').click();await wait(120);
+   const rows=()=>[...document.querySelectorAll('.wrtab tr')].map(r=>r.className.replace('wr-','')).join(' '),sum=()=>document.querySelector('.wrsum').textContent,got=()=>document.querySelectorAll('.wrsteps li.got').length;
+   const r1=rows(),s1=sum(),g1=got();
+   const ins=[...document.querySelectorAll('.wrtxt')];ins[2].value='2x = 20';ins[3].value='x = 10';document.querySelector('.wrre').click();await wait(30);
+   const r2=rows(),s2=sum(),g2=got();window.htrRead=R0;window.htrLoad=L0;
+   log(`write tab: lines drawn ${bands}, reader saw ${seen}, first check "${r1}" ${g1}/3 steps "${s1.slice(0,48)}", after corrections "${r2}" ${g2}/3 "${s2.slice(0,50)}"`);
+   if(bands!=='111100'||!seen||seen[0]!==384||!/x/.test(seen[2])||r1!=='ok ok bad carry'||!/first mistake is on line 3/.test(s1)||g1!==1||r2!=='ok ok ok ok'||!/every line checks out/.test(s2)||g2!==3)fail('write tab');}
+
   // meme break tool (mocked API), seating plan
   {location.hash='#/y8/l/2/slides';await wait(40);for(let i=0;i<30;i++){if(document.getElementById('dn').textContent==='Meme break')fail('meme still a slide');document.getElementById('nt').click()}
    document.querySelector('#toolsMenu [data-tool=meme]').click();await wait(80);

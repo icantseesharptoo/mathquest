@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Handwriting reader test</title>
+<script src="js/lib.js"></script><script src="js/htr.js"></script></head>
+<body><h1>Handwriting reader test</h1><p>Needs the internet (onnxruntime-web) and a web server (the model is loaded from <code>models/mfr</code>). Each line is written in a handwriting font, turned into pen strokes, read by the model and checked.</p>
+<pre id="res">running…</pre>
+<script>
+const out=[];const log=s=>{out.push(s);document.getElementById('res').textContent=out.join('\n')};
+// text in a handwriting font → pen strokes (one short stroke per run of dark pixels), as the pad would store them
+function textStrokes(txt,font){
+  const c=document.createElement('canvas'),k=c.getContext('2d');k.font=font;c.width=Math.ceil(k.measureText(txt).width)+40;c.height=90;
+  k.font=font;k.fillStyle='#fff';k.fillRect(0,0,c.width,c.height);k.fillStyle='#000';k.textBaseline='middle';k.fillText(txt,20,45);
+  const d=k.getImageData(0,0,c.width,c.height).data,st=[];
+  for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x++){if(d[(y*c.width+x)*4]<110){let e=x;while(e<c.width&&d[(y*c.width+e)*4]<110)e++;st.push({pts:[[x,y],[e-1,y]],w:3});x=e}}
+  return st;
+}
+(async()=>{
+  const S=[['3x + 5 = 20','3x + 5 = 20'],['3x = 15','3x = 15'],['x = 5','x = 5'],['2(x − 4) = 3x + 1','2(x − 4) = 3x + 1'],['(x − 2)(x − 3) = 0','(x − 2)(x − 3) = 0'],['168 = 2 × 84','168 = 2 × 84'],['a = −4','a = −4'],['36 − 7 = 29','36 − 7 = 29']];
+  try{
+    const t0=performance.now();await htrLoad();log(`model loaded in ${Math.round(performance.now()-t0)} ms`);
+    let good=0;
+    for(const font of ['44px "Ink Free"','42px "Segoe Print"']){
+      for(const [txt,want] of S){
+        const t=performance.now(),tex=await htrRead(lineImage(textStrokes(txt,font)),new Set(txt.match(/[a-z]/g)||[])),plain=texToPlain(tex),ok=plain.replace(/\s/g,'')===want.replace(/\s/g,'');good+=ok;
+        log(`${ok?'ok  ':'MISS'} ${font.split(' ')[1]}: "${txt}" -> ${JSON.stringify(tex)} -> "${plain}" (${Math.round(performance.now()-t)} ms)`);
+      }
+    }
+    log(`HTR ${good}/${2*S.length} read exactly`);
+  }catch(e){log('HTR ERROR '+(e&&e.stack||e))}
+})();
+</script></body></html>
