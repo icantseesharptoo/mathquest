@@ -4,7 +4,7 @@
 const DAY=new Date();DAY.setHours(0,0,0,0);let FAKE=DAY.getTime()+7*3600e3;window.LT_CLOCK=()=>FAKE;const at=(h,m,s=0)=>{FAKE=DAY.getTime()+((h*60+m)*60+s)*1000;ltTick()};</script>
 <script src="data/y8.js"></script><script src="data/y10.js"></script><script src="data/extras.js"></script><script src="data/terms.js"></script><script src="data/graph.js"></script><script src="data/makeup.js"></script>
 <script src="data/shorts.js"></script><script src="js/lib.js"></script><script src="js/g_number.js"></script><script src="js/g_algebra.js"></script><script src="js/g_geometry.js"></script><script src="js/g_data.js"></script><script src="js/g_y8.js"></script><script src="js/g_extra.js"></script><script src="js/g_makeup.js"></script><script src="js/engine.js"></script><script src="js/auth.js"></script><script src="js/demos.js"></script><script src="js/timer.js"></script><script src="js/tools.js"></script><script src="js/board.js"></script><script src="js/ivideo.js"></script>
-<script src="js/shorts.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/stix.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/noise.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/htr.js"></script><script src="js/ui.js"></script>
+<script src="js/shorts.js"></script><script src="js/intro.js"></script><script src="js/memes.js"></script><script src="js/stix.js"></script><script src="js/seats.js"></script><script src="js/numfacts.js"></script><script src="js/noise.js"></script><script src="js/pen.js"></script><script src="js/terms.js"></script><script src="js/tmap.js"></script><script src="js/paper.js"></script><script src="js/htr.js"></script><script src="js/quiz.js"></script><script src="js/ui.js"></script>
 <script>
 const out=[],bad=[];const log=s=>out.push(s),fail=s=>{bad.push(s);out.push('FAIL '+s)};
 const fill=c=>{const p=c.p;if(p.mc){c.el.querySelector(`input[value="${p.ans}"]`).checked=true}else{c.el.querySelector('input[type=text]').value=p.ansStr?p.ansStr.split(' ')[0].replace(/−/g,'-'):String(p.ans)}};
@@ -362,6 +362,26 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   log('fun videos: '+document.querySelectorAll('#stage .fv').length+' · fact: '+document.querySelector('.whyc.fact p').textContent.slice(0,60)+'…');
   let noX=0;for(const cid of COURSE_IDS)for(const l of allLessons(cid)){const x=extrasFor(cid,l);if(!x||!x.fact||!x.use)fail('no extras '+cid+' '+l.title);else if(!x.videos.length)noX++}
   log('topics without fun videos: '+noX);
+  // 📝 Quiz: today's date on the title slide; every topic gives 5 questions (2 easy, 2 medium, 1 hard) and a ★ challenge, each with 6 different answers A–F;
+  // the full-screen quiz: 10:00 timer, Start/Pause, Show answers marks one right letter per question, New quiz starts again
+  {location.hash='#/y10/l/12';await wait(60);const d=document.querySelector('.ts-date');if(!d||!/20\d\d/.test(d.textContent))fail('date on title slide');
+   const qi=DECK.items.findIndex(x=>/^Quiz/.test(x.name)),ci=DECK.items.findIndex(x=>x.name==='Check');if(qi!==ci+1)fail('quiz slide after Check');
+   let qbad=0,qn=0,few=0,lvOK=0;const strands={};
+   for(const cid of COURSE_IDS)for(const l of allLessons(cid)){const r=mkR(1000+l.n),qs=qzQuestions(cid,l,r),st=qzStar(l,r);qn++;strands[st.strand]=(strands[st.strand]||0)+1;
+     if(qs.length!==5){qbad++;log('quiz size '+qs.length+' '+l.title)}
+     if(qs.map(p=>p.lv).join('')==='00112')lvOK++;
+     for(const p of [...qs.map(p=>p.opts),st]){if(p.list.length<6)few++;if(new Set(p.list.map(String)).size!==p.list.length||p.ok<0||p.ok>=p.list.length||/undefined|NaN/.test(p.list.join())){qbad++;if(qbad<5)log('bad options '+l.title+': '+p.list.join(' | '))}}}
+   log(`quiz: ${qn} topics, ${lvOK} with levels 2+2+1, options short of 6: ${few}, star strands ${JSON.stringify(strands)}`);if(qbad)fail('quiz questions '+qbad);if(lvOK<qn*.9)fail('quiz levels');
+   go(qi);await wait(30);document.querySelector('#stage .qzgo').click();await wait(30);const o=document.querySelector('.ovl.qzov');
+   if(!o||o.querySelectorAll('.qzq').length!==6||o.querySelectorAll('.qzq.star').length!==1)fail('quiz overlay');
+   if(QUIZ.time()!=='10:00')fail('quiz timer start '+QUIZ.time());
+   o.querySelector('.qzstart').click();await wait(1300);const t1=QUIZ.time();if(!/^9:5\d$/.test(t1))fail('quiz timer runs '+t1);
+   o.querySelector('.qzstart').click();await wait(1100);if(QUIZ.time()!==t1)fail('quiz pause');
+   QUIZ.reveal();const right=o.querySelectorAll('.qzo li.right').length,key=o.querySelector('.qzkey');
+   log(`quiz overlay: timer ${t1}, right answers marked ${right}, key: ${key.textContent.replace(/\s+/g,' ').slice(0,90)}…`);
+   if(right!==6||key.hidden||!/5\s*\+\s*★\s*→\s*A\*/.test(key.textContent))fail('quiz reveal');
+   o.querySelector('.qznew').click();if(o.querySelectorAll('.qzo li.right').length||!key.hidden||QUIZ.time()!=='10:00')fail('new quiz');
+   closeOverlay();if(document.querySelector('.qzov'))fail('quiz close')}
   // ✍️ Write tab: draw one step per line (pointer events), a stand-in reader, a mark for each line, the first mistake,
   // a line that follows from it, typed corrections and the model solution
   {location.hash='#/y10/l/12/write';await wait(60);

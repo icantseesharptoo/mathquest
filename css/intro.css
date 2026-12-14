@@ -48,3 +48,4 @@
 .ivoff a:first-child span{position:absolute;inset:0;display:grid;place-items:center;font-size:2.4rem;color:#fff;text-shadow:0 2px 8px #000}
 .ivsw{display:flex;gap:.4rem;align-items:center;font-weight:600;margin:.3rem 0}
 @media(max-width:700px){.ivopts{grid-template-columns:1fr}}
+.ts-date{margin-top:.7rem;font-weight:700;font-size:1.05rem;color:var(--ink);opacity:.8}

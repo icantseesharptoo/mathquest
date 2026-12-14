@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>MathQuest quiz answer sheet (A4)</title>
+<!-- Print with "A4, no margins, background graphics on". The PDF next to this file was printed from it with Edge. -->
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:210mm;height:296mm;overflow:hidden;padding:7mm 8mm 6mm;display:flex;flex-direction:column;gap:2.5mm}
+.top{display:flex;align-items:flex-end;gap:5mm;font-size:10pt}
+.top h1{font-size:14pt;margin:0;white-space:nowrap}.top h1 small{font-weight:600;color:#555;font-size:9pt}
+.fill{flex:1;border-bottom:.3mm solid #333;height:6mm;display:flex;align-items:flex-end;gap:1.5mm}.fill b{font-size:9pt;white-space:nowrap;padding-bottom:.5mm}
+.key{display:flex;gap:2.5mm;font-size:8pt;color:#333;align-items:center;flex-wrap:wrap}
+.key span{border:.25mm solid #999;border-radius:1.5mm;padding:.3mm 1.6mm}.key .how{border:0;padding:0;color:#555}
+.grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(5,minmax(0,1fr));gap:2.5mm}
+.blk{border:.35mm solid #333;border-radius:2.5mm;padding:1.3mm 2.6mm 1.2mm;display:flex;flex-direction:column;justify-content:space-between}
+.ln{display:flex;align-items:flex-end;gap:1.2mm;font-size:7.5pt;font-weight:700;height:4.5mm}.ln i{flex:1;border-bottom:.25mm dotted #666;height:4mm}
+.ln .no{font-weight:800;color:#fff;background:#333;border-radius:1mm;padding:0 1.2mm;font-size:7pt;align-self:center}
+.hd{display:grid;grid-template-columns:4.2mm repeat(6,4.7mm) 6.5mm;column-gap:1.1mm;font-size:6pt;color:#666;font-weight:700;text-align:center;margin-top:.6mm}
+.row{display:grid;grid-template-columns:4.2mm repeat(6,4.7mm) 6.5mm;column-gap:1.1mm;align-items:center;height:4.9mm}
+.row .q{font-weight:800;font-size:8pt;text-align:right;padding-right:.6mm}
+.c{width:4.7mm;height:4.7mm;border:.3mm solid #222;border-radius:50%;display:grid;place-items:center;font-size:6pt;font-weight:700;color:#777}
+.tk{width:4.3mm;height:4.3mm;border:.3mm solid #222;border-radius:.8mm;margin-left:1.4mm}
+.row.st .q{color:#b8860b}.row.st .c{border-color:#b8860b;border-style:dashed}.row.st .tk{border-color:#b8860b}
+.ft{display:flex;align-items:center;gap:1.5mm;font-size:7.5pt;font-weight:700;margin-top:.8mm}
+.ft .sc{border-bottom:.25mm solid #333;width:7mm;height:4mm}.ft .sp{flex:1}
+.gr{width:10mm;height:6mm;border:.45mm solid #222;border-radius:1.5mm}
+.foot{font-size:7pt;color:#666;text-align:center}
+</style></head><body>
+<div class="page">
+  <div class="top"><h1>Quiz answer sheet <small>· MathQuest</small></h1><div class="fill"><b>Name</b></div><div class="fill" style="flex:.45"><b>Class</b></div></div>
+  <div class="key"><span class="how">Circle one letter per question; tick ✓ the box if right.</span>
+    <span>5 = A</span><span>4 = B</span><span>3 = C</span><span>2 = D</span><span>1 = E</span><span>0 = U</span><span><b>5 + ★ = A*</b></span></div>
+  <div class="grid" id="g"></div>
+  <div class="foot">★ = A* challenge, for when you finish early. Keep this sheet: one block for each quiz.</div>
+</div>
+<script>
+const g=document.getElementById('g');
+for(let b=1;b<=15;b++){
+  const rows=[1,2,3,4,5,'★'].map(q=>`<div class="row${q==='★'?' st':''}"><span class="q">${q}</span>${'ABCDEF'.split('').map(x=>`<span class="c">${x}</span>`).join('')}<span class="tk" title="tick if right"></span></div>`).join('');
+  g.insertAdjacentHTML('beforeend',`<div class="blk">
+    <div class="ln"><span class="no">${b}</span>Topic <i></i></div>
+    <div class="ln">Date <i></i></div>
+    ${rows}
+    <div class="ft">Score <span class="sc"></span>/ 5 <span class="sp"></span>Grade <span class="gr"></span></div></div>`);
+}
+</script></body></html>
