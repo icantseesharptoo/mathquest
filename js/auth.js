@@ -6,7 +6,8 @@
      {role, name, username (students), year (students), solved: total correct answers, t: {y8_5: correct answers in
       that topic, …}, m: {y8_5: date the topic was passed on the topic map, …}, x: {y8_m1: best result in that test, …},
       last: time of the last update}
-   Nothing else is sent: no answers, no questions, no seating plan. Correct answers are added up in the browser and
+   A teacher's seating plans are in seatplans/<uid>, which only that teacher can read (see seats.js).
+   Nothing else is sent: no answers, no questions. Correct answers are added up in the browser and
    sent at most every 15 seconds (and when the page is closed). */
 const FB_SDK='https://www.gstatic.com/firebasejs/10.12.2';
 const AUTH={on:!!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey),ready:false,user:null,profile:null,db:null,err:'',busy:false,pending:{n:0,t:{}},pendingX:{},timer:0};
@@ -39,7 +40,7 @@ async function authInit(){
           catch(e){AUTH.err=authMsg(e);await firebase.auth().signOut();return}}
         else{AUTH.err='This account has no profile: it may have been removed by a teacher.';await firebase.auth().signOut();return}}
         catch(e){AUTH.err='Could not load your account: '+e.message}}
-      AUTH.ready=true;authUI();route();
+      AUTH.ready=true;authUI();route();if(typeof seatSync==='function')seatSync();
     });
   }catch(e){AUTH.err=`Could not reach the sign-in service (${e.message}). Check the internet connection, then reload the page.`;AUTH.ready=true;authUI();route()}
 }

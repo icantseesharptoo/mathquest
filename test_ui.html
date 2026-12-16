@@ -426,6 +426,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
    if(S().some(b=>b.querySelector('img')&&/Sigma|Tau|Phi/.test(b.querySelector('img').src)))fail('alias sent to avatar service');
    closeOverlay();seating('y8');o=document.querySelector('.ovl.seats');log('seating: '+o.querySelector('.seatcount').textContent);
    const g=o.querySelector('.seatgrid').getBoundingClientRect();if(g.bottom>innerHeight)fail('seating overflows');closeOverlay();
+   // a signed-in teacher's plan goes to the account and comes back on another computer (stand-in database)
+   {const keep={on:AUTH.on,user:AUTH.user,profile:AUTH.profile,db:AUTH.db},store={};let deny=false;const wipe=()=>Object.keys(localStorage).filter(k=>/^maths\.class\.u[12]\./.test(k)).forEach(k=>localStorage.removeItem(k));
+    const old=localStorage.getItem('maths.class.y8'),nm=c=>classSeats(c).filter(Boolean).map(s=>s.name).sort().join();wipe();
+    AUTH.db={collection:c=>({doc:id=>({get:async()=>{if(deny)throw {code:'permission-denied'};const v=store[c+id];return {exists:!!v,data:()=>JSON.parse(v)}},set:async v=>{if(deny)throw {code:'permission-denied'};const o=JSON.parse(store[c+id]||'{}');store[c+id]=JSON.stringify({...o,...v,t:{...o.t,...v.t}})}})})};
+    AUTH.on=true;AUTH.user={uid:'u1'};AUTH.profile={role:'teacher',name:'T'};
+    await seatSync();const moved=nm('y8'),gone=localStorage.getItem('maths.class.y8')===null,up=!!store.seatplansu1&&/Sigma/.test(store.seatplansu1);
+    wipe();seating('y8');const q=document.querySelector('.ovl.seats');await wait(20);const other=q.querySelectorAll('.seat:not(.empty)').length,msg=q.querySelector('.seatsync').textContent;
+    const before=store.seatplansu1;closeOverlay();seating('y8');await wait(20);const noWrite=store.seatplansu1===before;
+    deny=true;const s=classSeats('y8');s[s.indexOf(null)]={name:'Offline',style:'thumbs',seed:'a1'};await seatStore('y8',s);const warn=document.querySelector('.seatsync').textContent;deny=false;const late=!/Offline/.test(store.seatplansu1);await seatSync();const sent=/Offline/.test(store.seatplansu1);
+    const c=JSON.parse(store.seatplansu1);c.y8=c.y8.map(x=>x&&x.name==='Offline'?null:x);c.t.y8+=5000;store.seatplansu1=JSON.stringify(c);await seatSync();const newer=document.querySelectorAll('.ovl.seats .seat:not(.empty)').length;closeOverlay();
+    AUTH.user={uid:'u2'};await seatSync();const second=nm('y8');AUTH.profile={role:'student',year:'y8'};const kid=nm('y8');
+    log(`seating in the account: old plan moved ${moved} (${up}), other computer ${other} "${msg}", opening does not write ${noWrite}, refused "${warn.slice(0,30)}" then sent ${late&&sent}, newer plan ${newer}, second teacher "${second}", student "${kid}"`);
+    if(moved!=='Phi,Sigma,Tau'||!gone||!up||other!==3||!/Saved in your account/.test(msg)||!noWrite||!/firestore.rules/.test(warn)||!late||!sent||newer!==3||second||kid)fail('seating in the account');
+    wipe();Object.assign(AUTH,keep);localStorage.setItem('maths.class.y8',old)}
    exitTicket('y8',lessonN('y8',2));if(document.querySelector('.xtask input').value!=='3')fail('exit count from class');
    document.querySelector('[data-kid="0"]').click();const fq=document.querySelector('.xtask form');if(fq.n.value!=='2')fail('absent count');fq.requestSubmit();const nm=[...document.querySelectorAll('.xtname')].map(e=>e.textContent);log('exit ticket names: '+nm);
    if(nm.length!==2||document.querySelectorAll('.xtb').length!==4||document.querySelectorAll('.xtb .xth .av').length!==2)fail('exit ticket names');closeOverlay();

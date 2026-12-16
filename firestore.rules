@@ -46,6 +46,16 @@ service cloud.firestore {
             && request.resource.data.year in ['y8', 'y10']));
       allow delete: if isTeacher() && resource.data.role == 'student';
     }
+    // a teacher's seating plans: {y8: [20 seats], y10: [...], t: {y8: time of the last change}}; nobody else can read them
+    function seatPlan(d) {
+      return d.keys().hasOnly(['y8', 'y10', 't']) && d.t is map
+        && d.get('y8', []) is list && d.get('y8', []).size() <= 20
+        && d.get('y10', []) is list && d.get('y10', []).size() <= 20;
+    }
+    match /seatplans/{uid} {
+      allow read, delete: if isTeacher() && request.auth.uid == uid;
+      allow create, update: if isTeacher() && request.auth.uid == uid && seatPlan(request.resource.data);
+    }
     // the teacher list is read only by these rules, never by the site
     match /config/{doc} {
       allow read, write: if false;
