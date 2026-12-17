@@ -69,21 +69,23 @@ function xtBody(p){
   return `<div class="xtq">${d.innerHTML}</div>${fig.length?`<div class="xtfig">${fig.map(e=>e.outerHTML).join('')}</div>`:''}`;
 }
 function exitTicket(cid,l){
-  let seed=rndSeed(),ps,answered={},N=0,who=[],mode=XT_MODES[localStorage.getItem('maths.xtmode')]?localStorage.getItem('maths.xtmode'):'easy',vals={},act=-1;
+  let seed=rndSeed(),ps,answered={},N=0,who=[],mode=XT_MODES[localStorage.getItem('maths.xtmode')]?localStorage.getItem('maths.xtmode'):'easy',vals={},act=-1,shownAll=false;
+  // leaderboard: an answer in a block with a name counts, unless the answers were shown first
+  const tally=(i,ok)=>{if(who[i]&&!shownAll)lbScore(cid,who[i],ok,LB_PTS[ps[i].lv]||1)};
   const kids=classSeats(cid).filter(Boolean),away=new Set();const nKey='maths.nstud.'+cid;
   const o=openOverlay('xt',`<div class="ovbar"><b>Exit ticket</b><span class="xtsub">${l.title} · <b class="xtlvl"></b> · find your ${kids.length?'name':'number'}</span><span class="xtmodes" role="group" aria-label="Level">${Object.entries(XT_MODES).map(([k,m])=>`<button class="btn alt" data-m="${k}" title="${m.sub}">${m.name}</button>`).join('')}</span><span class="sp"></span><span class="xtscore"></span>${timerHTML()}<button class="btn alt" data-x="count">Students</button><button class="btn alt" data-x="reveal">Show answers</button><button class="btn alt" data-x="new">New numbers</button><button class="btn" data-close>Close ✕</button></div><div class="xtcommon" hidden></div><div class="xtgrid"></div><div class="xtpad" hidden><div class="xtpv"></div><div class="xtpk">${PAD.map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div><div class="xtpa"><button data-k="x" class="alt">✕</button><button data-k="go" class="go">Check ✔</button></div></div><div class="xtask" hidden><form class="seatform xtn1"><h3>How many students?</h3><div class="xtcount"><button type="button" class="btn alt" data-d="-1" aria-label="One less">−</button><input type="number" name="n" min="1" max="40" step="1" required aria-label="Number of students"><button type="button" class="btn alt" data-d="1" aria-label="One more">+</button></div><div class="xtlv">${Object.entries(XT_MODES).map(([k,m])=>`<button type="button" data-lv="${k}" aria-pressed="false"><b>${m.name}</b><small>${m.sub}</small></button>`).join('')}</div>${kids.length?`<div class="xtkids">${kids.map((k,i)=>`<button type="button" data-kid="${i}" aria-pressed="true">${avHTML(k)}<span>${esc(k.name)}</span></button>`).join('')}</div><p class="note">Click a student who is absent.</p>`:''}<p class="note">The exit ticket gets one question for each student and 2 extra: the hardest question type of the topic at the chosen level, hardest versions first. Easy: choose from 4 answers. Medium: choose from 6. Hard: type a short number on the keypad.</p><div class="row"><button class="btn">Start exit ticket</button><span class="sp"></span><button type="button" class="btn alt" data-k="no">Cancel</button></div></form></div>`);
   const grid=$('.xtgrid',o),score=()=>{const v=Object.values(answered);$('.xtscore',o).textContent=`Answered ${v.length} / ${N} · correct ${v.filter(Boolean).length}`};
   const lab=p=>p.label&&p.label!=='Answer ='?p.label:'';
   const answerHTML=p=>p.opts?`<div class="xto">${p.opts.list.map((t,j)=>`<button data-j="${j}"><b>${'ABCDEFGH'[j]}</b> ${t}</button>`).join('')}</div>`
     :`<div class="xto xtin"><button class="xtbox" data-in><span class="xtl">${lab(p)}</span><span class="xtv"></span><span class="xtu">${p.unit||''}</span></button></div>`;
-  const build=()=>{answered={};vals={};padClose();ps=exitTicketSet(l,seed,N,mode);$('.xtlvl',o).textContent=`${XT_MODES[mode].name} · ${XT_MODES[mode].sub}`;
+  const build=()=>{answered={};shownAll=false;vals={};padClose();ps=exitTicketSet(l,seed,N,mode);$('.xtlvl',o).textContent=`${XT_MODES[mode].name} · ${XT_MODES[mode].sub}`;
     grid.style.setProperty('--xk',mode==='medium'?3:4);
     grid.innerHTML=ps.map((p,i)=>`<div class="xtb${i>=N-2?' extra':''}${who.length?' named':''}" data-i="${i}"><div class="xth"><span class="xtn">${i+1}</span>${who[i]?`${avHTML(who[i])}<span class="xtname">${esc(who[i].name)}</span>`:''}</div>${xtBody(p)}${answerHTML(p)}</div>`).join('');
     shareText();
     $$('.xtb',grid).forEach(b=>$$('.xto button',b).forEach(btn=>btn.onclick=()=>{const i=+b.dataset.i;if(i in answered)return;
       if(btn.dataset.in!==undefined)return padOpen(i);
       const p=ps[i],j=+btn.dataset.j,ok=j===p.opts.ok;answered[i]=ok;
-      btn.classList.add(ok?'right':'wrong');$$('.xto button',b)[p.opts.ok].classList.add('right');b.classList.add(ok?'done-ok':'done-no');score()}));
+      btn.classList.add(ok?'right':'wrong');$$('.xto button',b)[p.opts.ok].classList.add('right');b.classList.add(ok?'done-ok':'done-no');score();tally(i,ok)}));
     score();ltTick();fitXT(true);setTimeout(fitXT,120);setTimeout(fitXT,600);};
   // Text and buttons are as large as fits. Several layouts (figure above, beside or under the text, options in a row,
   // and different numbers of columns) are tried, and the one that allows the largest text is used.
@@ -113,7 +115,7 @@ function exitTicket(cid,l){
   }
   let raf=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(fitXT)});ro.observe(grid);o.cleanup=()=>{ro.disconnect();window.removeEventListener('keydown',keys,true)};
   $('[data-x=new]',o).onclick=()=>{seed=rndSeed();build()};
-  $('[data-x=reveal]',o).onclick=()=>{padClose();$$('.xtb',grid).forEach((b,i)=>{const p=ps[i];if(p.opts)return $$('.xto button',b)[p.opts.ok].classList.add('right');
+  $('[data-x=reveal]',o).onclick=()=>{padClose();shownAll=true;$$('.xtb',grid).forEach((b,i)=>{const p=ps[i];if(p.opts)return $$('.xto button',b)[p.opts.ok].classList.add('right');
     if(!(i in answered)){const x=$('.xtbox',b);x.classList.add('right');$('.xtv',x).textContent=xtAns(p)}})};
   // hard: the student taps the answer box and types on a keypad beside the block (a keyboard works too)
   const pad=$('.xtpad',o),box=i=>$(`.xtb[data-i="${i}"] .xtbox`,grid);
@@ -128,7 +130,7 @@ function exitTicket(cid,l){
     vals[act]=k==='⌫'?v.slice(0,-1):k==='C'?'':k==='−'?(v.startsWith('−')?v.slice(1):'−'+v):v.length<12?v+k:v;showV()};
   function padCheck(){const i=act,v=vals[i]||'';if(i<0||!v)return;const p=ps[i],ok=checkAnswer(p,v.replace(/−/g,'-'));answered[i]=ok;padClose();
     const b=$(`.xtb[data-i="${i}"]`,grid),x=box(i);b.classList.add(ok?'done-ok':'done-no');x.classList.add(ok?'right':'wrong');
-    if(!ok)$('.xtv',x).innerHTML=`<s>${esc(v)}</s> ${esc(xtAns(p))}`;score()}
+    if(!ok)$('.xtv',x).innerHTML=`<s>${esc(v)}</s> ${esc(xtAns(p))}`;score();tally(i,ok)}
   $$('button',pad).forEach(b=>b.onclick=()=>padKey(b.dataset.k));
   const keys=e=>{if(act<0||!o.isConnected)return;const k=e.key;let m=null;
     if(/^[0-9./]$/.test(k))m=k;else if(k==='-'||k==='−')m='−';else if(k==='Backspace')m='⌫';else if(k==='Delete')m='C';else if(k==='Enter')m='go';else if(k==='Escape')m='x';

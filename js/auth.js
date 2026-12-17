@@ -6,7 +6,7 @@
      {role, name, username (students), year (students), solved: total correct answers, t: {y8_5: correct answers in
       that topic, …}, m: {y8_5: date the topic was passed on the topic map, …}, x: {y8_m1: best result in that test, …},
       last: time of the last update}
-   A teacher's seating plans are in seatplans/<uid>, which only that teacher can read (see seats.js).
+   A teacher's seating plans, with the students' leaderboard scores, are in seatplans/<uid>, which only that teacher can read (see seats.js).
    Nothing else is sent: no answers, no questions. Correct answers are added up in the browser and
    sent at most every 15 seconds (and when the page is closed). */
 const FB_SDK='https://www.gstatic.com/firebasejs/10.12.2';
@@ -107,6 +107,7 @@ function authUI(){
   if(st&&!(AUTH.on&&P&&P.role==='teacher'))st.remove();
   if(typeof refreshTools==='function')refreshTools();
   if(typeof shortsSync==='function')shortsSync();
+  if(typeof lbDraw==='function')lbDraw();
 }
 
 // ---------- sign in and registration ----------

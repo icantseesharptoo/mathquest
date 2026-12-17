@@ -12,7 +12,7 @@ const SEAT_KEY=(cid,u=seatUid())=>'maths.class.'+(u?u+'.':'')+cid;
 function classSeats(cid){
   let a=[];try{a=JSON.parse(localStorage.getItem(SEAT_KEY(cid)))||[]}catch(e){}
   if(!Array.isArray(a))a=[];
-  return Array.from({length:SEAT_N},(_,i)=>a[i]&&a[i].name?{name:String(a[i].name).slice(0,24),...(avOK(a[i])?{style:a[i].style,seed:a[i].seed}:{style:AV_STYLES[0][0],seed:avSeed()})}:null);
+  return Array.from({length:SEAT_N},(_,i)=>a[i]&&a[i].name?{name:String(a[i].name).slice(0,24),...(avOK(a[i])?{style:a[i].style,seed:a[i].seed}:{style:AV_STYLES[0][0],seed:avSeed()}),...(a[i].sc?{sc:lbClean(a[i].sc)}:{})}:null);
 }
 // ---------- the plan in the teacher's account: {y8: [20 seats], y10: [...], t: {y8: time of the last change, ...}} ----------
 // '<key>.t' = time of the last change here, '<key>.up' = '1' while that change is not in the account yet
@@ -48,6 +48,7 @@ async function seatSync(){
       localStorage.removeItem(k+'.up')}
   }
   if(!changed)return;
+  lbDraw();
   if(SEAT_SYNC.on)SEAT_SYNC.on(true);
   else if(!$('.ovl')&&typeof DECK!=='undefined'&&DECK&&DECK.h&&DECK.h.wheelN!==undefined)go(DECK.i);   // the wheel shows the names
 }
@@ -59,7 +60,7 @@ function seating(cid){
   const o=openOverlay('seats',`<div class="ovbar"><b>${course(cid).name} seating plan</b><span class="xtsub seatcount"></span><span class="sp"></span><button class="btn alt" data-k="list">Add a list</button><button class="btn alt" data-k="mix">Shuffle seats</button><button class="btn alt" data-k="clear">Clear</button><button class="btn" data-close>Close ✕</button></div>
     <div class="seatwrap"><div class="seatboard">Board</div><div class="seatgrid"></div><div class="note seatnote">Click a seat to add or edit a student. Drag to move or swap. Use aliases, not full names. ${seatUid()?'The plan is kept in your account, and only you can see it.':'The plan stays in this browser.'} <b class="seatsync" role="status"></b> Avatars: <a href="https://www.dicebear.com" target="_blank" rel="noopener">DiceBear</a>.</div></div><div class="seatdlg" hidden></div>`);
   const grid=$('.seatgrid',o),dlg=$('.seatdlg',o);
-  const save=()=>{seatStore(cid,seats);draw()};
+  const save=()=>{seatStore(cid,seats);draw();lbDraw()};
   const swap=(a,b)=>{if(a===b)return;[seats[a],seats[b]]=[seats[b],seats[a]];save()};
   function draw(){
     let k=0;
@@ -97,7 +98,7 @@ function seating(cid){
   };
   // only the students change places; empty seats stay empty
   $('[data-k=mix]',o).onclick=()=>{moving=-1;const at=seats.map((s,i)=>s?i:-1).filter(i=>i>=0),p=mkR(rndSeed()).shuffle(at.map(i=>seats[i]));at.forEach((i,k)=>{seats[i]=p[k]});save()};
-  $('[data-k=clear]',o).onclick=()=>{if(confirm('Remove all students from this seating plan?')){moving=-1;seats=seats.map(()=>null);save()}};
+  $('[data-k=clear]',o).onclick=()=>{if(confirm('Remove all students from this seating plan, with their leaderboard scores?')){moving=-1;seats=seats.map(()=>null);save()}};
   // the account may have a newer plan, made on another computer
   SEAT_SYNC.on=fresh=>{$('.seatsync',o).textContent=seatUid()?SEAT_SYNC.msg:'';if(fresh){const n=classSeats(cid);if(JSON.stringify(n)!==JSON.stringify(seats)){seats=n;moving=drag=-1;shut();draw()}}};
   o.cleanup=()=>{SEAT_SYNC.on=null};

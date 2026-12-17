@@ -15,10 +15,10 @@ applyTheme();
 $('#hdrTimer').innerHTML=timerHTML();
 let CUR=null;   // the topic being shown, for exit ticket and battle
 // seating plans, exit ticket and battle are for teachers (everyone when accounts are off)
-const classTools=()=>`${isTeacher()?`<button data-tool="exit" ${CUR?'':'disabled title="Open a topic first"'}>🎟 Exit ticket</button><button data-tool="battle" ${CUR?'':'disabled title="Open a topic first"'}>⚔️ Battle</button><button data-tool="noise">🔊 Noise detector</button><button data-tool="meme">😂 Meme break</button>`:''}<button data-tool="board">🖊 Whiteboard</button><button data-tool="nf">🔢 Number facts</button><button data-tool="map">🌳 Topic map</button><button data-tool="shorts">▶ Shorts</button>${isTeacher()?COURSE_IDS.map(c=>`<button data-tool="seat" data-cid="${c}">🪑 ${course(c).name} seats</button>`).join(''):''}<hr>`;
+const classTools=()=>`${isTeacher()?`<button data-tool="exit" ${CUR?'':'disabled title="Open a topic first"'}>🎟 Exit ticket</button><button data-tool="battle" ${CUR?'':'disabled title="Open a topic first"'}>⚔️ Battle</button><button data-tool="lead">🏆 Top 5</button><button data-tool="leadall">🏆 Leaderboard</button><button data-tool="noise">🔊 Noise detector</button><button data-tool="meme">😂 Meme break</button>`:''}<button data-tool="board">🖊 Whiteboard</button><button data-tool="nf">🔢 Number facts</button><button data-tool="map">🌳 Topic map</button><button data-tool="shorts">▶ Shorts</button>${isTeacher()?COURSE_IDS.map(c=>`<button data-tool="seat" data-cid="${c}">🪑 ${course(c).name} seats</button>`).join(''):''}<hr>`;
 const refreshTools=()=>{$('#toolsMenu').innerHTML=classTools()+toolLinks()};refreshTools();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b||b.disabled)return;const d=b.closest('details');if(d)d.open=false;
-  if(b.dataset.tool==='board')whiteboard();else if(b.dataset.tool==='shorts')shortsToggle();else if(b.dataset.tool==='map')topicMap();else if(b.dataset.tool==='nf')numberFacts();else if(b.dataset.tool==='seat'&&isTeacher())seating(b.dataset.cid);else if(!isTeacher())return;else if(b.dataset.tool==='noise')noiseDetector();else if(b.dataset.tool==='meme')memeBreak();else if(CUR&&b.dataset.tool==='exit')exitTicket(CUR.cid,CUR.l);else if(CUR&&b.dataset.tool==='battle')battle(CUR.cid,CUR.l)});
+  if(b.dataset.tool==='board')whiteboard();else if(b.dataset.tool==='shorts')shortsToggle();else if(b.dataset.tool==='map')topicMap();else if(b.dataset.tool==='nf')numberFacts();else if(b.dataset.tool==='seat'&&isTeacher())seating(b.dataset.cid);else if(!isTeacher())return;else if(b.dataset.tool==='noise')noiseDetector();else if(b.dataset.tool==='lead')leaderWidget();else if(b.dataset.tool==='leadall')leaderboard();else if(b.dataset.tool==='meme')memeBreak();else if(CUR&&b.dataset.tool==='exit')exitTicket(CUR.cid,CUR.l);else if(CUR&&b.dataset.tool==='battle')battle(CUR.cid,CUR.l)});
 window.onLessonWarn=()=>CUR?`<button data-tool="exit" class="btn">Open exit ticket</button>`:'';
 
 // ---------- on-screen keypad for typed answers ----------
@@ -189,12 +189,14 @@ function fixSlide(h,[name,cards]){
 
 // ---------- random problem wheel ----------
 // one segment for each student in the class's seating plan (🪑), with their alias; 8 numbered segments if there is no class list
+// level of a wheel problem: easy 10 %, medium 60 %, hard 30 %
+const wheelLevel=(x=Math.random())=>x<.1?0:x<.7?1:2;
 function wheelSlide(h,cid,l){
   const kids=classSeats(cid).filter(Boolean),named=kids.length>=2,N=named?kids.length:8,A=360/N;
   const base=['#2455d6','#d9480f','#16a34a','#7c3aed','#0891b2','#be185d','#b45309','#4f46e5'];
   const cols=Array.from({length:N},(_,i)=>N<=8||N%8>1?base[i%8]:`hsl(${Math.round(i*360/N+220)%360} 68% 40%)`);
-  const pat=[0,1,0,1,2,1,0,2];let rot=0,probs;
-  const fresh=()=>{probs=lessonProblems(cid,l,N,rndSeed(),Array.from({length:N},(_,i)=>pat[i%8]))};fresh();
+  let rot=0,nth=0;const order=mkR(rndSeed()).shuffle(l.skills);   // every spin: the next question type, with new numbers
+  const fresh=()=>makeProblem(order[nth++%order.length],mkR(rndSeed()),wheelLevel());
   const short=n=>{const w=String(n).trim().split(/\s+/)[0];return w.length>9?w.slice(0,8)+'…':w};
   let g='';for(let i=0;i<N;i++){const a0=90-i*A,a1=a0-A,[x0,y0]=P(150,150,140,a0),[x1,y1]=P(150,150,140,a1);
     g+=`<path d="M150,150 L${f1(x0)},${f1(y0)} A140,140 0 ${A>180?1:0} 1 ${f1(x1)},${f1(y1)} Z" fill="${cols[i]}" stroke="#fff" stroke-width="${N>14?2:3}"/>`;
@@ -203,14 +205,19 @@ function wheelSlide(h,cid,l){
       g+=`<text x="${f1(tx)}" y="${f1(ty)}" font-size="${fs}" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="central" transform="rotate(${f1(up?t-180:t)} ${f1(tx)} ${f1(ty)})">${esc(short(kids[i].name))}</text>`}
     else{const [tx,ty]=P(150,150,95,m);g+=`<text x="${f1(tx)}" y="${f1(ty)}" font-size="26" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="central">${i+1}</text>`}}
   h.innerHTML=`<div class="wheelwrap"><div class="wheelbox"><div class="pointer">▼</div><svg viewBox="0 0 300 300" class="wheel">${g}<circle cx="150" cy="150" r="16" fill="#fff" stroke="#111827" stroke-width="3"/></svg>
-    <div class="row" style="justify-content:center"><button class="btn spinw">Spin the wheel</button><button class="btn alt neww">New problems</button></div>
-    <p class="note">${named?`${N} students from the seating plan: each one has a problem from this topic. Spin to pick who answers.`:`Spin for a random problem from this topic. Add the class in <button class="linkbtn" data-tool="seat" data-cid="${cid}">🪑 Seating plan</button> to put each student on the wheel.`}</p></div><div class="wheelq"><div class="big">Random problem</div><p class="note">Press “Spin the wheel”.</p></div></div>`;
+    <div class="row" style="justify-content:center"><button class="btn spinw">Spin the wheel</button><button class="btn alt neww" disabled>New problem</button></div>
+    <p class="note">${named?`${N} students from the seating plan: spin to pick who answers. The first answer counts for the 🏆 leaderboard: easy 1 point, medium 2, hard 3.`:`Spin for a random problem from this topic. Add the class in <button class="linkbtn" data-tool="seat" data-cid="${cid}">🪑 Seating plan</button> to put each student on the wheel.`}</p></div><div class="wheelq"><div class="big">Random problem</div><p class="note">Press “Spin the wheel”.</p></div></div>`;
   const wheel=$('.wheel',h);h.wheelN=N;
-  $('.neww',h).onclick=()=>{fresh();$('.wheelq',h).innerHTML='<div class="big">Random problem</div><p class="note">New problems are ready. Spin!</p>'};
-  $('.spinw',h).onclick=()=>{const b=$('.spinw',h);b.disabled=true;rot+=1440+Math.floor(Math.random()*360);wheel.style.transform=`rotate(${rot}deg)`;
-    setTimeout(()=>{const k=Math.min(N-1,Math.floor(((360-rot%360)%360)/A)),q=$('.wheelq',h),who=named?kids[k]:null;h.wheelPick=k;
-      q.innerHTML=who?`<div class="big wwho" style="color:${cols[k]}">${avHTML(who)}<span>${esc(who.name)}</span></div>`:`<div class="big" style="color:${cols[k]}">Problem ${k+1}</div>`;
-      q.appendChild(problemCard(probs[k],{title:who?`${esc(who.name)}'s problem`:`Problem ${k+1}`}).el);b.disabled=false},3200)};
+  const ask=k=>{const q=$('.wheelq',h),who=named?kids[k]:null;h.wheelPick=k;let seen=false;
+    q.innerHTML=who?`<div class="big wwho" style="color:${cols[k]}">${avHTML(who)}<span>${esc(who.name)}</span></div>`:`<div class="big" style="color:${cols[k]}">Problem ${k+1}</div>`;
+    const card=problemCard(fresh(),{title:who?`${esc(who.name)}'s problem`:`Problem ${k+1}`,onChange:c=>{
+      if(!who||c.tries!==1||seen||!isTeacher())return;const got=lbScore(cid,who,c.ok,LB_PTS[c.p.lv]);
+      $('.wwho',q).insertAdjacentHTML('beforeend',`<b class="wpts ${c.ok?'':'no'}">${c.ok?`+${got} point${got===1?'':'s'}`:'0 points'}</b>`)}});
+    $('.solBtn',card.el).addEventListener('click',()=>{seen=true});   // no points after looking at the solution
+    h.wheelCard=card;q.appendChild(card.el)};
+  $('.neww',h).onclick=()=>ask(h.wheelPick);
+  $('.spinw',h).onclick=()=>{const b=$('.spinw',h);b.disabled=$('.neww',h).disabled=true;rot+=1440+Math.floor(Math.random()*360);wheel.style.transform=`rotate(${rot}deg)`;
+    setTimeout(()=>{ask(Math.min(N-1,Math.floor(((360-rot%360)%360)/A)));b.disabled=false;$('.neww',h).disabled=false},3200)};
 }
 
 // ---------- slides ----------

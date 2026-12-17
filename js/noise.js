@@ -37,24 +37,27 @@ function noiseDetector(){
   $('.nzgo',w).onclick=()=>NZ.on?nzStop():nzStart();
   $('.nzreset',w).onclick=()=>{NZ.count=0;NZ.mood='calm';NZ.moodUntil=0;nzSay('');nzDraw(true)};
   $('.nzrange',w).oninput=e=>{NZ.th=+e.target.value;localStorage.setItem('maths.noise.th',NZ.th);nzDraw()};
-  nzDrag(w);
+  floatDrag(w,'maths.noise.pos',nzPlace);
 }
 // in full screen only the full-screen element is shown, so the widget moves into it
-function nzMount(){if(NZ.el)(document.fullscreenElement||document.body).appendChild(NZ.el)}
+const floatMount=w=>(document.fullscreenElement||document.body).appendChild(w);
+function nzMount(){if(NZ.el)floatMount(NZ.el)}
 document.addEventListener('fullscreenchange',()=>{if(NZ.el){nzMount();nzPlace()}});
 addEventListener('resize',()=>NZ.el&&nzPlace());
 // the page's own width and height, without scroll bars (what position:fixed measures from)
 const nzVW=()=>document.documentElement.clientWidth||innerWidth,nzVH=()=>document.documentElement.clientHeight||innerHeight;
-function nzPlace(){
-  const w=NZ.el,p=JSON.parse(localStorage.getItem('maths.noise.pos')||'null'),W=w.offsetWidth,H=w.offsetHeight;
+const nzPlace=()=>floatPlace(NZ.el,'maths.noise.pos',{r:16,b:16});
+// floating windows (noise detector, top 5): key = where the place is saved, def = the place at first
+function floatPlace(w,key,def){
+  const p=JSON.parse(localStorage.getItem(key)||'null')||def,W=w.offsetWidth,H=w.offsetHeight;
   // saved as the distance from the right and bottom edges, so it stays in its corner when the window changes size
-  const r=Math.max(4,Math.min(nzVW()-W-4,p?p.r:16)),b=Math.max(4,Math.min(nzVH()-H-4,p?p.b:16));
+  const r=Math.max(4,Math.min(nzVW()-W-4,p.r)),b=Math.max(4,Math.min(nzVH()-H-4,p.b));
   w.style.right=r+'px';w.style.bottom=b+'px';
 }
-function nzDrag(w){
+function floatDrag(w,key,place){
   const bar=$('.nzbar',w);let s=null;
   bar.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const R=w.getBoundingClientRect();s={x:e.clientX,y:e.clientY,r:nzVW()-R.right,b:nzVH()-R.bottom};bar.setPointerCapture(e.pointerId);w.classList.add('nzdrag');e.preventDefault()});
-  bar.addEventListener('pointermove',e=>{if(!s)return;localStorage.setItem('maths.noise.pos',JSON.stringify({r:s.r-(e.clientX-s.x),b:s.b-(e.clientY-s.y)}));nzPlace()});
+  bar.addEventListener('pointermove',e=>{if(!s)return;localStorage.setItem(key,JSON.stringify({r:s.r-(e.clientX-s.x),b:s.b-(e.clientY-s.y)}));place()});
   const end=()=>{s=null;w.classList.remove('nzdrag')};bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',end);
 }
 async function nzStart(){
